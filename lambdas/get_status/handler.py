@@ -40,6 +40,7 @@ def handler(event, _context):
             "amount": charge.get("amount", 0),
             "currency": "MXN",
             "numRef": charge.get("numRef", ""),
+            "method": charge.get("method", "qr"),
             "peyQrId": charge.get("peyQrId", ""),
             "qrString": charge.get("qrString", ""),
             "transactionId": charge.get("transactionId", ""),

@@ -113,3 +113,87 @@ def create_codi_qr(
     if not pey_qr_id or not qr_string:
         raise PeyUpstreamError("Respuesta de Pey fuera de contrato (faltan id o qrString)")
     return {"peyQrId": pey_qr_id, "qrString": qr_string}
+
+
+def create_codi_push(
+    *,
+    amount: float,
+    concept: str,
+    num_ref: str,
+    phone_number: str,
+    expiration: int = 600,
+    metadata: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Pide el pago por notificación push CoDi a un celular (``POST /codi/pn``).
+
+    El celular solo viaja a Pey: no se guarda ni se registra. Devuelve el ``transactionId``
+    que Pey asigna (sirve para consultar el estado del pago) y el folio de Banxico.
+    """
+    import requests
+
+    key = _api_key()
+    base = os.environ.get("PEY_API_BASE", PEY_DEFAULT_BASE)
+    try:
+        resp = requests.post(
+            f"{base}/codi/pn",
+            json={
+                "amount": amount,
+                "concept": concept,
+                "phoneNumber": phone_number,
+                "expiration": expiration,
+                "numRef": num_ref,
+                "metadata": metadata or {},
+            },
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=PEY_TIMEOUT_SECONDS,
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise PeyUpstreamError(f"No se pudo contactar a Pey: {type(exc).__name__}") from exc
+
+    if resp.status_code >= 400:
+        raise PeyUpstreamError(f"Pey respondió HTTP {resp.status_code}")
+    try:
+        data = resp.json()
+        push_id = str(data["transactionId"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise PeyUpstreamError("Respuesta de Pey fuera de contrato (falta transactionId)") from exc
+    if not _QR_ID_RE.match(push_id):
+        raise PeyUpstreamError("Respuesta de Pey fuera de contrato (transactionId inválido)")
+    return {"peyPushId": push_id, "codiId": str(data.get("codiId", ""))}
+
+
+def get_transaction(transaction_id: str) -> dict[str, Any]:
+    """Una transacción de Pey (solo lectura). Devuelve únicamente id, status, amount y tipo:
+    la metadata trae la CLABE del pagador y no se propaga."""
+    import requests
+
+    if not _QR_ID_RE.match(transaction_id or ""):
+        raise PeyUpstreamError("Identificador de transacción inválido")
+    key = _api_key()
+    base = os.environ.get("PEY_API_BASE", PEY_DEFAULT_BASE)
+    try:
+        resp = requests.get(
+            f"{base}/transaction/{transaction_id}",
+            headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+            timeout=PEY_QUERY_TIMEOUT_SECONDS,
+            allow_redirects=False,
+        )
+    except requests.RequestException as exc:
+        raise PeyUpstreamError(f"No se pudo contactar a Pey: {type(exc).__name__}") from exc
+    if resp.status_code != 200:
+        raise PeyUpstreamError(f"Pey respondió HTTP {resp.status_code}")
+    try:
+        data = resp.json()
+        return {
+            "id": str(data["id"]),
+            "status": str(data["status"]),
+            "amount": data["amount"],
+            "payableType": str(data.get("payableType", "")),
+        }
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise PeyUpstreamError("Respuesta de Pey fuera de contrato") from exc

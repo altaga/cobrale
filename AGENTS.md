@@ -11,7 +11,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 
 | Path | Role |
 | --- | --- |
-| `plugin/codi-gateway-woo/` | WooCommerce plugin 1.3.0 (PHP, GPL-2.0-or-later). `build_zip.py` in `plugin/` builds the zip |
+| `plugin/codi-gateway-woo/` | WooCommerce plugin 1.4.0 (PHP, GPL-2.0-or-later). `build_zip.py` in `plugin/` builds the zip |
 | `plugin/codi-gateway-woo/includes/` | `class-wc-gateway-codi-woo` (gateway), `class-codi-woo-api` (backend client), `class-codi-woo-secrets` (libsodium), `class-codi-woo-reconciler` (5-minute task), `class-codi-woo-blocks` |
 | `infra/` | AWS CDK (Python): `CodiWpStack` in `infra/stacks/wordpress_stack.py` |
 | `lambdas/whoami/`, `create_charge/`, `get_status/`, `webhook_pey/` | One thin handler per Lambda (`handler.py`) |
@@ -21,7 +21,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | `ops/deploy-live.ps1`, `deploy-live.py` | Update the already deployed stack keeping its fixed names |
 | `local/` | Docker backend and WordPress with DynamoDB Local (`docker-compose.yml`, `gateway/`, `.env.example`) |
 | `demo-prod/` | Public demo (Next.js on Vercel) and its test store (`aws/`, `docker-compose.yml`, `mu-plugins/`) |
-| `tests/` | 33 tests: unit, integration and the plugin contract |
+| `tests/` | 60 tests: unit, integration (DynamoDB Local) and the plugin contract |
 | `docs/` | `arquitectura.md`, `prueba.md`, `instalacion.md`, `evidencia-produccion.md`, `entrega-pey-build.md`, `img/` |
 
 ---
@@ -31,7 +31,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 - **Bring-your-own-infrastructure.** Each merchant deploys the stack in its own AWS account with its own Pey API key.
 - **Components:** API Gateway REST, 4 Lambdas (Python 3.12), 1 single-table DynamoDB (`codi-wp-charges`) with point-in-time recovery, 2 Secrets Manager secrets, alarms.
 - **The plugin knows only the backend URL and the merchant key.** It never holds the Pey key.
-- **Payment path:** plugin calls `POST /charges`; backend creates the Pey QR; Pey sends `codi.qr.payment_received` to `POST /webhook/pey`; the backend can also reconcile by querying Pey.
+- **Payment path:** plugin calls `POST /charges`; backend creates the Pey charge by the method the customer chose, either `qr` (`POST /codi/qr`) or `push` (`POST /codi/pn`, with the customer's phone, never stored); Pey sends `codi.qr.payment_received` or `codi.pn.payment_received` to `POST /webhook/pey`; the backend can also reconcile by querying Pey (`GET /transaction/{id}` for push). One charge uses one method, never both: a QR event never pays a push charge and vice versa; a method switch on the same order returns 409. The paid amount must equal the charged amount to the cent. An admin can run «Conciliar pago CoDi con el backend» from the order screen (`manage_woocommerce`).
 - **Order path:** the order becomes paid when the backend confirms the charge, through the page poll or an Action Scheduler task every 5 minutes over orders on hold from the last 24 hours.
 - Pey integration: Standard Webhooks signatures, MXN only.
 

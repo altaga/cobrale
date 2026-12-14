@@ -95,11 +95,11 @@ Capturas reales del 6 dic 2026, con el ID de cuenta y las URLs tapados. Cada una
 
 En el panel de Pey se ven las transacciones de este proyecto (`01M92PZ66DHJRFA59RBTNSW1JB`, `01M92D60S7BQED13VCP9YC6D2K` y `01M92CP5QT71A9C4VB94YEMJQF`). Lo que no pertenece a él está tapado en las capturas.
 
-## El plugin (1.3.0)
+## El plugin (1.4.0)
 
 Una pasarela de WooCommerce con **Checkout con bloques**, checkout clásico y HPOS, en español (México) y solo MXN. Guarda la llave de comercio **cifrada** con libsodium y nunca la devuelve al navegador. El QR se dibuja con una librería local, sin scripts inline, compatible con una CSP estricta.
 
-El pedido pasa a pagado cuando el backend confirma el cobro: por la consulta de la página o por una tarea cada 5 minutos que revisa los pedidos en espera de las últimas 24 horas. Si el webhook no llega, el backend consulta a Pey las transacciones del QR, a lo más una vez cada 15 s, y solo acepta un pago `PAID` por el monto exacto. Para integraciones expone tres ganchos: `codi_woo_charge_created`, `codi_woo_paid` y `codi_woo_concept`.
+El pedido pasa a pagado cuando el backend confirma el cobro: por la consulta de la página o por una tarea cada 5 minutos que revisa los pedidos en espera de las últimas 24 horas. Si el webhook no llega, el backend consulta a Pey las transacciones del QR, a lo más una vez cada 15 s, y solo acepta un pago `PAID` por el monto exacto. Con el ajuste «CoDi push» activo, el cliente elige **Pago CoDi QR** o **Pago CoDi Push**: con Push escribe su celular y autoriza la solicitud en su banca. El celular solo viaja a Pey; no se guarda en el pedido ni en el backend. Quien administra la tienda puede pulsar «Conciliar pago CoDi con el backend» en la pantalla del pedido, y el pedido solo se marca pagado si el monto confirmado es exactamente su total. Para integraciones expone tres ganchos: `codi_woo_charge_created`, `codi_woo_paid` y `codi_woo_concept`.
 
 ## Cómo está hecho
 
@@ -154,7 +154,7 @@ Todo está en carpetas; aparte de este README y de [AGENTS.md](./AGENTS.md) no h
 ├── ops/         keys.py (llaves de comercio) · iam/ (políticas) · deploy-live (actualiza el stack vivo)
 ├── local/       backend y WordPress en Docker, con DynamoDB Local y .env.example
 ├── demo-prod/   demo pública (Next.js en Vercel) y su tienda de prueba
-└── tests/       33 pruebas unitarias, de integración y del contrato del plugin
+└── tests/       60 pruebas unitarias, de integración y del contrato del plugin
 ```
 
 ## Uso de IA

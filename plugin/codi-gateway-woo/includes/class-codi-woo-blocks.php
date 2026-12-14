@@ -101,6 +101,7 @@ final class Codi_Woo_Blocks extends AbstractPaymentMethodType {
 			'title'       => $title,
 			'description' => $description,
 			'supports'    => $supports,
+			'pushEnabled' => 'yes' === (string) $this->get_setting( 'enable_push', 'no' ),
 		];
 	}
 }

@@ -20,9 +20,9 @@ cd web; npm install; npm run build; npm start
 | --- | --- |
 | `web/` | Página Next.js 16 que se publica en Vercel (`STORE_URL`, `STORE_SECRET`) |
 | `tools/capturas.py` | Capturas reales del administrador y el checkout para `web/public/capturas/` |
-| `web/public/codi-gateway-woo-1.3.0.zip` | Copia del entregable que la página ofrece para descargar |
+| `web/public/codi-gateway-woo-1.4.0.zip` | Copia del entregable que la página ofrece para descargar |
 | `mu-plugins/codi-prueba.php` | API firmada (HMAC, hora y nonce) con límite de pedidos. No es parte del entregable |
-| `init.sh`, `docker-compose.yml`, `up.ps1` | Tienda WordPress 6.7 + WooCommerce 9.8.5 con `../plugin/dist/codi-gateway-woo-1.3.0.zip` |
+| `init.sh`, `docker-compose.yml`, `up.ps1` | Tienda WordPress 6.7 + WooCommerce 9.8.5 con `../plugin/dist/codi-gateway-woo-1.4.0.zip` |
 | `.env` (ignorado) | `CODI_WP_API_BASE`, `CODI_WP_API_KEY`, `CODI_DEMO_SECRET`, contraseñas locales, `CODI_PROOF_CHARGES` |
 
 La confirmación del pago la hace el backend (webhook firmado de Pey o, si no llega,

@@ -75,15 +75,21 @@ final class Codi_Woo_API {
 	/**
 	 * @return array<string,mixed>|WP_Error
 	 */
-	public function create_charge( int $order_id, float $amount, string $concept ) {
+	public function create_charge( int $order_id, float $amount, string $concept, string $method = 'qr', string $phone = '' ) {
+		$body = [
+			'orderId' => (string) $order_id,
+			'amount'  => round( $amount, 2 ),
+			'concept' => mb_substr( $concept, 0, 40 ),
+			'method'  => 'push' === $method ? 'push' : 'qr',
+		];
+		if ( 'push' === $method ) {
+			// El celular solo se reenvía a Pey desde el backend; aquí no se guarda ni se registra.
+			$body['phoneNumber'] = $phone;
+		}
 		return $this->request(
 			'POST',
 			'/charges',
-			[
-				'orderId' => (string) $order_id,
-				'amount'  => round( $amount, 2 ),
-				'concept' => mb_substr( $concept, 0, 40 ),
-			],
+			$body,
 			[
 				'Idempotency-Key' => 'wp-order-' . $order_id,
 			]

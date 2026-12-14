@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from shared.db import ChargeStateConflict, claim_reconcile, get_charge, mark_charge_paid, record_webhook
-from shared.pey_client import PeyNotConfigured, PeyUpstreamError, list_qr_transactions
+from shared.pey_client import PeyNotConfigured, PeyUpstreamError, get_transaction, list_qr_transactions
 
 MIN_INTERVAL_SECONDS = 15
 
@@ -28,15 +28,35 @@ def paid_transaction(transactions: list[dict[str, Any]], expected: Any) -> dict[
     return None
 
 
+def paid_push(tx: dict[str, Any], expected: Any) -> dict[str, Any] | None:
+    """La transacción del push, solo si está PAID, es de un push CoDi y el monto es exacto."""
+    try:
+        amount = Decimal(str(tx.get("amount")))
+    except InvalidOperation:
+        return None
+    if (
+        tx.get("status") == "PAID"
+        and tx.get("id")
+        and tx.get("payableType") == "API_CODI_PN"
+        and amount == Decimal(str(expected))
+    ):
+        return tx
+    return None
+
+
 def reconcile_charge(charge: dict[str, Any]) -> dict[str, Any]:
     """Devuelve el cobro, actualizado si Pey confirma que ya se pagó."""
-    if charge.get("status") != "pending" or not charge.get("peyQrId"):
+    is_push = charge.get("method") == "push"
+    if charge.get("status") != "pending" or not charge.get("peyPushId" if is_push else "peyQrId"):
         return charge
     charge_id = charge["chargeId"]
     try:
         if not claim_reconcile(charge_id, MIN_INTERVAL_SECONDS):
             return charge
-        tx = paid_transaction(list_qr_transactions(str(charge["peyQrId"])), charge.get("amount"))
+        if is_push:
+            tx = paid_push(get_transaction(str(charge["peyPushId"])), charge.get("amount"))
+        else:
+            tx = paid_transaction(list_qr_transactions(str(charge["peyQrId"])), charge.get("amount"))
         if not tx:
             return charge
         try:

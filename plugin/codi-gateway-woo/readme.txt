@@ -4,7 +4,7 @@ Tags: woocommerce, codi, qr, mexico, payments
 Requires at least: 6.5
 Tested up to: 6.7
 Requires PHP: 8.1
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,7 @@ Características principales:
 == Installation ==
 
 1. Despliega el backend serverless incluido en `bounties/wordpress/infra/` en tu cuenta AWS y genera tu llave de comercio (`cgwp_live_…`).
-2. Instala y activa el ZIP `codi-gateway-woo-1.3.0.zip` desde *Plugins → Añadir nuevo → Subir plugin*.
+2. Instala y activa el ZIP `codi-gateway-woo-1.4.0.zip` desde *Plugins → Añadir nuevo → Subir plugin*.
 3. Ve a *WooCommerce → Ajustes → Pagos → CoDi Gateway*, pega la URL HTTPS de tu API Gateway y tu llave de comercio (`cgwp_live_…`), y guarda cambios.
 
 == Frequently Asked Questions ==
@@ -37,6 +37,11 @@ Sí. El plugin declara compatibilidad explícita con `custom_order_tables` y `ca
 No. CoDi es un pago por transferencia mediante QR desde la app bancaria del cliente; el plugin solo envía el número de pedido, el monto en MXN y el concepto al backend del comercio.
 
 == Changelog ==
+
+= 1.4.0 =
+* Pago CoDi Push: el cliente puede autorizar el pago desde la app de su banco con su celular (opcional, ajuste «CoDi push»). El celular solo viaja a Pey; no se guarda.
+* Botón «Conciliar pago CoDi con el backend» en la pantalla del pedido (solo para quien administra la tienda).
+* El pedido solo se marca pagado si el monto confirmado coincide, al centavo, con su total.
 
 = 1.3.0 =
 * Versión independiente "CoDi Gateway para WooCommerce" (slug `codi-gateway-woo`, gateway ID `codi_gateway_woo`).

@@ -1,4 +1,4 @@
-"""POST /webhook/pey — evento ``codi.qr.payment_received`` (Standard Webhooks).
+"""POST /webhook/pey — eventos ``codi.qr.payment_received`` y ``codi.pn.payment_received`` (Standard Webhooks).
 
 Garantías:
 - Firma verificada siempre (fail-closed).
@@ -16,10 +16,13 @@ from decimal import Decimal, InvalidOperation
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from shared.config import pey_webhook_secret
+HANDLED_EVENTS = ("codi.qr.payment_received", "codi.pn.payment_received")
+
 from shared.db import (
     ChargeStateConflict,
     find_charge_by_num_ref,
     find_charge_by_qr_id,
+    get_charge,
     is_webhook_processed,
     mark_charge_paid,
     record_webhook,
@@ -53,6 +56,30 @@ def _verify_signature(raw_body: str, headers: dict) -> dict | None:
     return payload if isinstance(payload, dict) else None
 
 
+def _find_qr_charge(payload: dict) -> dict | None:
+    charge = None
+    codi_qr_id = str(payload.get("codiQrId", ""))
+    num_ref = str(payload.get("numRef", ""))
+    if codi_qr_id:
+        charge = find_charge_by_qr_id(codi_qr_id)
+    if not charge and num_ref:
+        charge = find_charge_by_num_ref(num_ref)
+    # Un aviso de QR nunca paga un cobro por push.
+    return charge if charge and charge.get("method", "qr") == "qr" else None
+
+
+def _find_push_charge(payload: dict) -> dict | None:
+    """El aviso del push no trae el id del QR: se liga por el ``chargeId`` que el backend mandó
+    como metadata (Pey la devuelve firmada). Solo cuenta si el cobro es de tipo push."""
+    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    external = metadata.get("externalMetadata") if isinstance(metadata.get("externalMetadata"), dict) else {}
+    charge_id = str(external.get("chargeId") or "")
+    if not charge_id or len(charge_id) > 64:
+        return None
+    charge = get_charge(charge_id)
+    return charge if charge and charge.get("method") == "push" else None
+
+
 def _paid_amount(raw) -> Decimal | None:
     if isinstance(raw, bool) or raw is None:
         return None
@@ -76,7 +103,7 @@ def handler(event, _context):
         return error("Firma inválida", 401)
 
     event_type = str(payload.get("type", ""))
-    if event_type != "codi.qr.payment_received":
+    if event_type not in HANDLED_EVENTS:
         return ok({"ok": True, "ignored": True, "type": event_type})
 
     transaction_id = str(payload.get("transactionId", ""))
@@ -90,13 +117,10 @@ def handler(event, _context):
     if is_webhook_processed(transaction_id):
         return ok({"ok": True, "duplicate": True})
 
-    charge = None
-    codi_qr_id = str(payload.get("codiQrId", ""))
-    num_ref = str(payload.get("numRef", ""))
-    if codi_qr_id:
-        charge = find_charge_by_qr_id(codi_qr_id)
-    if not charge and num_ref:
-        charge = find_charge_by_num_ref(num_ref)
+    if event_type == "codi.pn.payment_received":
+        charge = _find_push_charge(payload)
+    else:
+        charge = _find_qr_charge(payload)
     if not charge:
         return ok({"ok": True, "unmatched": True})
 

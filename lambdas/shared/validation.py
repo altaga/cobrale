@@ -11,11 +11,12 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 MAX_AMOUNT_MXN = Decimal("100000")
-AMOUNT_TOLERANCE_MXN = Decimal("0.01")
 DEFAULT_CONCEPT = "Pago CoDi"
 MAX_CONCEPT_LENGTH = 40
+METHODS = ("qr", "push")
 
 _ORDER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_PHONE_RE = re.compile(r"^[0-9]{10}$")
 
 
 class ValidationError(ValueError):
@@ -55,6 +56,22 @@ def clean_concept(raw: Any, default: str = DEFAULT_CONCEPT) -> str:
     return text or default
 
 
+def validate_method(raw: Any) -> str:
+    """Forma de pago: ``qr`` (por defecto) o ``push`` (notificación en la app del banco)."""
+    text = "qr" if raw is None or raw == "" else str(raw).strip().lower()
+    if text not in METHODS:
+        raise ValidationError("'method' debe ser 'qr' o 'push'")
+    return text
+
+
+def validate_phone(raw: Any) -> str:
+    """Celular de 10 dígitos para el push. Solo se reenvía a Pey; nunca se guarda."""
+    text = "" if raw is None or isinstance(raw, bool) else str(raw).strip()
+    if not _PHONE_RE.match(text):
+        raise ValidationError("'phoneNumber' debe tener 10 dígitos")
+    return text
+
+
 def amounts_match(paid: Decimal, expected: Decimal) -> bool:
-    """El pago debe cubrir exactamente el monto del cobro (tolerancia de 1 centavo)."""
-    return abs(paid - expected) <= AMOUNT_TOLERANCE_MXN
+    """El pago debe ser exactamente el monto del cobro, al centavo."""
+    return paid == expected

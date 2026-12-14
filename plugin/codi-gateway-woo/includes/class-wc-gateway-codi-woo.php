@@ -39,10 +39,13 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 			'description',
 			__( 'Paga escaneando un código QR desde tu aplicación bancaria.', 'codi-gateway-woo' )
 		);
-		$this->enabled = (string) $this->get_option( 'enabled', 'no' );
+		$this->enabled    = (string) $this->get_option( 'enabled', 'no' );
+		$this->has_fields = $this->push_enabled();
 
 		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, [ $this, 'process_admin_options' ] );
 		add_action( 'woocommerce_thankyou_' . $this->id, [ $this, 'thankyou_page' ] );
+		add_filter( 'woocommerce_order_actions', [ $this, 'add_reconcile_action' ] );
+		add_action( 'woocommerce_order_action_codi_woo_reconcile', [ $this, 'handle_reconcile_action' ] );
 		add_action( 'woocommerce_email_before_order_table', [ $this, 'email_instructions' ], 10, 3 );
 
 		add_action( 'wp_ajax_codi_woo_poll', [ $this, 'ajax_poll_status' ] );
@@ -84,6 +87,13 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 				'type'        => 'codi_woo_secret',
 				'description' => __( 'Llave cgwp_live_… generada con el comando de emisión. Se guarda cifrada y nunca se muestra de nuevo.', 'codi-gateway-woo' ),
 				'default'     => '',
+			],
+			'enable_push'  => [
+				'title'       => __( 'CoDi push', 'codi-gateway-woo' ),
+				'type'        => 'checkbox',
+				'label'       => __( 'Ofrecer también el pago con solicitud en la app del banco (CoDi push)', 'codi-gateway-woo' ),
+				'description' => __( 'El cliente escribe su celular y recibe la solicitud de pago en su banca. El celular solo viaja a Pey: no se guarda en el pedido ni en el backend. Requiere que el evento codi.pn.payment_received esté registrado en Pey.', 'codi-gateway-woo' ),
+				'default'     => 'no',
 			],
 			'require_mxn'  => [
 				'title'   => __( 'Solo MXN', 'codi-gateway-woo' ),
@@ -262,10 +272,77 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 
 	// ── Checkout ────────────────────────────────────────────────────
 
+	public function push_enabled(): bool {
+		return 'yes' === (string) $this->get_option( 'enable_push', 'no' );
+	}
+
+	/**
+	 * Forma de pago elegida y celular, leídos de la petición del checkout (clásico o bloques:
+	 * en ambos WooCommerce deja los campos del método en $_POST). El celular no se guarda.
+	 *
+	 * @return array{0:string,1:string} [ método, celular ]
+	 */
+	private function requested_method(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- el nonce del checkout lo verifica WooCommerce antes de process_payment.
+		$method = isset( $_POST['codi_woo_method'] ) ? sanitize_key( wp_unslash( (string) $_POST['codi_woo_method'] ) ) : 'qr';
+		$phone  = isset( $_POST['codi_woo_phone'] ) ? preg_replace( '/\D/', '', wp_unslash( (string) $_POST['codi_woo_phone'] ) ) : '';
+		// phpcs:enable
+		if ( 'push' !== $method || ! $this->push_enabled() ) {
+			return [ 'qr', '' ];
+		}
+		return [ 'push', (string) $phone ];
+	}
+
+	/**
+	 * Campos del checkout clásico: elección del método y celular (solo si el comercio ofrece push).
+	 */
+	public function payment_fields(): void {
+		$description = (string) $this->get_option( 'description', '' );
+		if ( '' !== $description ) {
+			echo '<p>' . wp_kses_post( $description ) . '</p>';
+		}
+		if ( ! $this->push_enabled() ) {
+			return;
+		}
+		?>
+		<fieldset class="codi-woo-fields">
+			<legend><?php echo esc_html__( 'Forma de pago', 'codi-gateway-woo' ); ?></legend>
+			<label>
+				<input type="radio" name="codi_woo_method" value="qr" checked="checked" />
+				<?php echo esc_html__( 'Escanear QR', 'codi-gateway-woo' ); ?>
+			</label>
+			<label>
+				<input type="radio" name="codi_woo_method" value="push" />
+				<?php echo esc_html__( 'Solicitud en mi app del banco', 'codi-gateway-woo' ); ?>
+			</label>
+			<label class="codi-woo-phone">
+				<?php echo esc_html__( 'Celular (10 dígitos, solo para la solicitud)', 'codi-gateway-woo' ); ?>
+				<input type="tel" name="codi_woo_phone" inputmode="numeric" autocomplete="tel-national" maxlength="10" pattern="[0-9]{10}" />
+			</label>
+		</fieldset>
+		<?php
+	}
+
+	public function validate_fields(): bool {
+		[ $method, $phone ] = $this->requested_method();
+		if ( 'push' === $method && ! preg_match( '/^[0-9]{10}$/', $phone ) ) {
+			wc_add_notice( __( 'Escribe tu celular a 10 dígitos para recibir la solicitud de pago.', 'codi-gateway-woo' ), 'error' );
+			return false;
+		}
+		return true;
+	}
+
 	public function process_payment( $order_id ): array {
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
 			wc_add_notice( __( 'Pedido no encontrado.', 'codi-gateway-woo' ), 'error' );
+			return [ 'result' => 'failure' ];
+		}
+
+		// En el checkout por bloques no se llama a validate_fields(): se valida aquí también.
+		[ $method, $phone ] = $this->requested_method();
+		if ( 'push' === $method && ! preg_match( '/^[0-9]{10}$/', $phone ) ) {
+			wc_add_notice( __( 'Escribe tu celular a 10 dígitos para recibir la solicitud de pago.', 'codi-gateway-woo' ), 'error' );
 			return [ 'result' => 'failure' ];
 		}
 
@@ -287,7 +364,7 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 			$order
 		);
 
-		$result = $this->build_api()->create_charge( (int) $order_id, $total, $concept );
+		$result = $this->build_api()->create_charge( (int) $order_id, $total, $concept, $method, $phone );
 		if ( is_wp_error( $result ) ) {
 			$this->log(
 				'error',
@@ -304,14 +381,16 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 
 		$charge_id = sanitize_text_field( (string) ( $result['chargeId'] ?? '' ) );
 		$qr_string = (string) ( $result['qrString'] ?? '' );
-		if ( '' === $charge_id || '' === $qr_string ) {
+		// Un cobro por QR necesita su código; uno por push no tiene QR.
+		if ( '' === $charge_id || ( 'qr' === $method && '' === $qr_string ) ) {
 			$this->log( 'error', 'Backend devolvió cobro incompleto', [ 'order_id' => (int) $order_id ] );
 			wc_add_notice( __( 'El backend no devolvió el cobro completo.', 'codi-gateway-woo' ), 'error' );
 			return [ 'result' => 'failure' ];
 		}
 
 		$order->update_meta_data( '_codi_woo_charge_id', $charge_id );
-		$order->update_meta_data( '_codi_woo_qr_string', $qr_string );
+		$order->update_meta_data( '_codi_woo_method', $method );
+		$order->update_meta_data( '_codi_woo_qr_string', 'push' === $method ? '' : $qr_string );
 		$order->update_status(
 			'on-hold',
 			/* translators: %s: charge id */
@@ -344,7 +423,8 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 		}
 		$charge_id = (string) $order->get_meta( '_codi_woo_charge_id' );
 		$qr_string = (string) $order->get_meta( '_codi_woo_qr_string' );
-		if ( '' === $charge_id || '' === $qr_string ) {
+		$is_push   = 'push' === (string) $order->get_meta( '_codi_woo_method' );
+		if ( '' === $charge_id || ( ! $is_push && '' === $qr_string ) ) {
 			return;
 		}
 
@@ -375,8 +455,13 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 			data-order-key="<?php echo esc_attr( (string) $order->get_order_key() ); ?>"
 			data-i18n="<?php echo esc_attr( (string) $i18n ); ?>"
 		>
-			<h3><?php echo esc_html__( 'Escanea el QR para pagar con CoDi', 'codi-gateway-woo' ); ?></h3>
-			<div id="codi-woo-qr-container" role="img" aria-label="<?php echo esc_attr__( 'Código QR CoDi', 'codi-gateway-woo' ); ?>"></div>
+			<?php if ( $is_push ) : ?>
+				<h3><?php echo esc_html__( 'Autoriza el pago en tu app del banco', 'codi-gateway-woo' ); ?></h3>
+				<p><?php echo esc_html__( 'Te enviamos una solicitud de pago CoDi Push al celular que indicaste. Ábrela en tu banca y autorízala.', 'codi-gateway-woo' ); ?></p>
+			<?php else : ?>
+				<h3><?php echo esc_html__( 'Escanea el QR para pagar con CoDi', 'codi-gateway-woo' ); ?></h3>
+				<div id="codi-woo-qr-container" role="img" aria-label="<?php echo esc_attr__( 'Código QR CoDi', 'codi-gateway-woo' ); ?>"></div>
+			<?php endif; ?>
 			<p class="codi-woo-amount">
 				<?php echo esc_html__( 'Total', 'codi-gateway-woo' ); ?>:
 				<strong><?php echo wp_kses_post( wc_price( (float) $order->get_total(), [ 'currency' => $order->get_currency() ] ) ); ?></strong>
@@ -393,7 +478,9 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 		if ( self::ID !== $order->get_payment_method() || $sent_to_admin || $order->is_paid() ) {
 			return;
 		}
-		$msg = __( 'Tu pedido espera el pago CoDi. Abre el enlace del pedido y escanea el QR con tu banca.', 'codi-gateway-woo' );
+		$msg = 'push' === (string) $order->get_meta( '_codi_woo_method' )
+			? __( 'Tu pedido espera el pago CoDi Push. Autoriza la solicitud en la app de tu banco.', 'codi-gateway-woo' )
+			: __( 'Tu pedido espera el pago CoDi. Abre el enlace del pedido y escanea el QR con tu banca.', 'codi-gateway-woo' );
 		if ( $plain_text ) {
 			echo "\n" . esc_html( $msg ) . "\n";
 			return;
@@ -462,6 +549,12 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 		if ( $order->is_paid() ) {
 			return;
 		}
+		// Solo se acepta el pago por el importe exacto del pedido, al centavo.
+		if ( ! isset( $data['amount'] ) || (int) round( (float) $data['amount'] * 100 ) !== (int) round( (float) $order->get_total() * 100 ) ) {
+			$this->log( 'error', 'Monto del cobro distinto al del pedido; no se marca como pagado', [ 'order_id' => $order->get_id() ] );
+			$order->add_order_note( __( 'CoDi: el monto confirmado no coincide con el total del pedido. No se marcó como pagado; revísalo.', 'codi-gateway-woo' ) );
+			return;
+		}
 		$txn = sanitize_text_field( (string) ( $data['transactionId'] ?? $order->get_meta( '_codi_woo_charge_id' ) ) );
 		$order->payment_complete( $txn );
 		$order->add_order_note(
@@ -480,17 +573,60 @@ class WC_Gateway_Codi_Woo extends WC_Payment_Gateway {
 	 * Aplica en WooCommerce un pago ya confirmado por el backend para un pedido pendiente,
 	 * sin depender de que el navegador siga abierto.
 	 */
-	public function reconcile_order( WC_Order $order ): void {
+	public function reconcile_order( WC_Order $order ): string {
 		$charge_id = (string) $order->get_meta( '_codi_woo_charge_id' );
-		if ( '' === $charge_id || $order->is_paid() ) {
-			return;
+		if ( '' === $charge_id ) {
+			return 'no_charge';
+		}
+		if ( $order->is_paid() ) {
+			return 'paid';
 		}
 		$data = $this->build_api()->get_status( $charge_id );
 		if ( is_wp_error( $data ) ) {
-			return;
+			return 'error';
 		}
 		if ( 'paid' === (string) ( $data['status'] ?? '' ) ) {
 			$this->mark_order_paid( $order, $data );
+			return $order->is_paid() ? 'paid' : 'mismatch';
 		}
+		return 'pending';
+	}
+
+	// ── Conciliación manual (pantalla del pedido en el administrador) ──
+
+	/**
+	 * @param array<string,string> $actions
+	 * @return array<string,string>
+	 */
+	public function add_reconcile_action( array $actions ): array {
+		global $theorder;
+		$order = $theorder instanceof WC_Order ? $theorder : null;
+		if ( ! $order || self::ID !== $order->get_payment_method() || $order->is_paid() ) {
+			return $actions;
+		}
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return $actions;
+		}
+		$actions['codi_woo_reconcile'] = __( 'Conciliar pago CoDi con el backend', 'codi-gateway-woo' );
+		return $actions;
+	}
+
+	/**
+	 * Acción de pedido «Conciliar pago CoDi». WooCommerce valida el nonce de la pantalla;
+	 * aquí se exige además el permiso de administrar la tienda.
+	 */
+	public function handle_reconcile_action( WC_Order $order ): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) || self::ID !== $order->get_payment_method() ) {
+			return;
+		}
+		$result = $this->reconcile_order( $order );
+		$notes  = [
+			'paid'      => __( 'Conciliación CoDi: el pago está confirmado y el pedido quedó pagado.', 'codi-gateway-woo' ),
+			'pending'   => __( 'Conciliación CoDi: el backend aún no confirma el pago.', 'codi-gateway-woo' ),
+			'mismatch'  => __( 'Conciliación CoDi: el pago confirmado no coincide con el total; no se marcó como pagado.', 'codi-gateway-woo' ),
+			'error'     => __( 'Conciliación CoDi: no se pudo consultar el backend. Intenta de nuevo.', 'codi-gateway-woo' ),
+			'no_charge' => __( 'Conciliación CoDi: el pedido no tiene un cobro CoDi.', 'codi-gateway-woo' ),
+		];
+		$order->add_order_note( $notes[ $result ] ?? $notes['error'] );
 	}
 }

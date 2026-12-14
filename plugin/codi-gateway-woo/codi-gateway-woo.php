@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       CoDi Gateway para WooCommerce
- * Description:       Pasarela WooCommerce para cobros CoDi (QR). Conecta tu tienda con el backend serverless desplegado en tu cuenta AWS, que usa tu propia llave de comercio de Pey.
- * Version:           1.3.0
+ * Description:       Pasarela WooCommerce para cobros CoDi (QR y Push). Conecta tu tienda con el backend serverless desplegado en tu cuenta AWS, que usa tu propia llave de comercio de Pey.
+ * Version:           1.4.0
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Requires Plugins:  woocommerce
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CODI_WOO_VERSION', '1.3.0' );
+define( 'CODI_WOO_VERSION', '1.4.0' );
 define( 'CODI_WOO_PLUGIN_FILE', __FILE__ );
 define( 'CODI_WOO_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CODI_WOO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -115,7 +115,7 @@ add_action( 'admin_init', static function (): void {
 		return;
 	}
 	$content = '<p>' . esc_html__(
-		'Al elegir Pago con CoDi (QR), esta tienda envía el número de pedido, el monto en MXN y el concepto del pedido al backend de cobros CoDi operado por el comercio para generar el código QR y confirmar el pago con Pey. No se recopilan ni almacenan datos de tarjeta bancaria.',
+		'Al elegir Pago con CoDi, esta tienda envía el número de pedido, el monto en MXN y el concepto del pedido (y, si se elige CoDi Push, el celular que el cliente escribe, solo para pedir el pago y sin guardarlo) al backend de cobros CoDi operado por el comercio para generar el código QR y confirmar el pago con Pey. No se recopilan ni almacenan datos de tarjeta bancaria.',
 		'codi-gateway-woo'
 	) . '</p>';
 	wp_add_privacy_policy_content( 'CoDi Gateway para WooCommerce', wp_kses_post( $content ) );

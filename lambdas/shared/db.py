@@ -72,8 +72,10 @@ def create_charge(
     amount: float,
     concept: str,
     num_ref: str,
-    pey_qr_id: str,
-    qr_string: str,
+    pey_qr_id: str = "",
+    qr_string: str = "",
+    method: str = "qr",
+    pey_push_id: str = "",
 ) -> dict[str, Any]:
     item = {
         "PK": f"CHARGE#{charge_id}",
@@ -85,11 +87,17 @@ def create_charge(
         "currency": "MXN",
         "concept": concept,
         "numRef": num_ref,
-        "peyQrId": pey_qr_id,
-        "qrString": qr_string,
+        "method": method,
         "status": "pending",
         "createdAt": _now_iso(),
     }
+    # Un cobro por QR lleva peyQrId (índice GSI-PeyQrId); uno por push lleva peyPushId.
+    # Los atributos vacíos no se guardan: DynamoDB no admite claves de índice vacías.
+    if pey_qr_id:
+        item["peyQrId"] = pey_qr_id
+        item["qrString"] = qr_string
+    if pey_push_id:
+        item["peyPushId"] = pey_push_id
     _table.put_item(Item=item, ConditionExpression="attribute_not_exists(PK)")
     return _plain(item)
 

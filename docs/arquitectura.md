@@ -50,7 +50,7 @@ GSI: `GSI-NumRef`, `GSI-PeyQrId`.
 
 Transición condicional (`ConditionExpression`):
 
-- `pending → paid` solo si el monto coincide y el estado sigue en `pending`. El webhook tolera ±0.01 MXN; la conciliación exige el monto exacto.
+- `pending → paid` solo si el monto coincide y el estado sigue en `pending`. El webhook y la conciliación exigen el monto exacto, al centavo.
 
 ## Conciliación (respaldo del webhook)
 
@@ -80,7 +80,7 @@ En WooCommerce: pedido `on-hold` → `payment_complete()` al detectar `paid`, un
 | Sin CORS en API Gateway (la tienda llama al backend desde PHP) | `infra/stacks/wordpress_stack.py` |
 | Límites: throttling de stage, body de 8 KB | `infra`, `shared/http.py` |
 
-## Plugin (v1.3.0 — estándares WooCommerce 2026)
+## Plugin (v1.4.0 — estándares WooCommerce 2026)
 
 Clasificación oficial: **WooCommerce Payment Gateway Extension** (pasarela asíncrona QR sin manejo de tarjetas / fuera de alcance PCI SAQ-D), con registro dual para Checkout clásico (`WC_Payment_Gateway`) y **Checkout Blocks** (`AbstractPaymentMethodType`).
 
@@ -96,7 +96,7 @@ Clasificación oficial: **WooCommerce Payment Gateway Extension** (pasarela así
 | `assets/js/codi-woo-checkout.js` | QR, polling de 3 s, lectura `data-*` CSP-safe |
 | `assets/css/codi-woo.css` | Estilos de la tarjeta QR y estados de confirmación |
 | `uninstall.php` | Borra ajustes y llave cifrada |
-| `build_zip.py` (en `plugin/`) | Empaqueta el ZIP instalable (`codi-gateway-woo-1.3.0.zip`) |
+| `build_zip.py` (en `plugin/`) | Empaqueta el ZIP instalable (`codi-gateway-woo-1.4.0.zip`) |
 
 Reglas del plugin:
 

@@ -8,7 +8,7 @@ Borradores para pegar en el Portal de pey.build (descripción ≤ 500 palabras, 
 
 **CoDi Gateway para WooCommerce**
 
-Plugin nativo de WooCommerce (`codi-gateway-woo` 1.3.0, GPL-2.0+) y backend serverless propio para cobrar pedidos en MXN con CoDi (QR Banxico) mediante Pey.
+Plugin nativo de WooCommerce (`codi-gateway-woo` 1.4.0, GPL-2.0+) y backend serverless propio para cobrar pedidos en MXN con CoDi (QR Banxico) mediante Pey.
 
 **Probado en producción:** tres cobros reales de $0.01 MXN pagados con una app bancaria el 5 dic 2026 dejaron el pedido como pagado en una tienda WooCommerce real, con backend real en AWS. Demo viva, con capturas y las transacciones de Pey: https://codi-woo-prueba.vercel.app. **Para usarlo:** despliega el backend con `cdk deploy`, guarda tu llave de Pey, emite tu llave de comercio, sube el zip a WordPress y pega la URL y la llave en los ajustes. Pasos con comandos en el `README.md` del repositorio.
 
@@ -19,7 +19,7 @@ Una tienda WooCommerce que quiere cobrar con CoDi necesita crear el QR, confirma
 **Cómo usa el API de Pey**
 
 1. Al finalizar el pedido con «Pago con CoDi (QR)», el plugin llama a `POST /charges` en el backend del comercio, que crea el QR en Pey (`POST /codi/qr`) en MXN con idempotencia por pedido.
-2. Pey notifica el pago en `POST /webhook/pey`; el backend verifica la firma Standard Webhooks, valida el monto (±0.01 MXN) y marca el cobro como `paid` una sola vez.
+2. Pey notifica el pago en `POST /webhook/pey`; el backend verifica la firma Standard Webhooks, valida el monto exacto al centavo y marca el cobro como `paid` una sola vez.
 3. Como respaldo del webhook, cuando la tienda pregunta por un cobro pendiente el backend consulta las transacciones del QR en Pey (`GET /transaction/codi/qr/{id}`, como máximo una vez cada 15 segundos) y solo acepta una transacción `PAID` por el monto exacto.
 4. El plugin detecta `paid` mediante polling AJAX (protegido con nonce + `order_key`) o con su revisión cada 5 minutos en Action Scheduler (pedidos de las últimas 24 h), y llama a `payment_complete()` en WooCommerce.
 
@@ -49,13 +49,13 @@ Alcance de la demo: la página crea el pedido en WooCommerce mediante una API de
 **Instalarlo en una tienda propia**
 
 1. Despliegue el backend con AWS CDK (`CodiWpStack`) y cargue la llave de Pey y el secreto del webhook en Secrets Manager.
-2. Registre en Pey la URL `WebhookUrl` para el evento `codi.qr.payment_received`.
+2. Registre en Pey la URL `WebhookUrl` para los eventos `codi.qr.payment_received` y `codi.pn.payment_received` (Pago CoDi QR y Pago CoDi Push).
 3. Emita una llave de comercio con `ops/keys.py`.
-4. Suba `codi-gateway-woo-1.3.0.zip` en WordPress (WooCommerce activo, moneda MXN) y pegue la URL del backend y la llave en WooCommerce → Ajustes → Pagos.
+4. Suba `codi-gateway-woo-1.4.0.zip` en WordPress (WooCommerce activo, moneda MXN) y pegue la URL del backend y la llave en WooCommerce → Ajustes → Pagos.
 
 Guía completa: el `README.md` del repositorio.
 
-**Pruebas automatizadas:** `python -m unittest discover -s tests -p "test_*.py"` (33 pruebas). Las de integración requieren DynamoDB Local en el puerto 8000 con las tablas creadas y la variable `AWS_ENDPOINT_URL`; sin ella se omiten 12. No llaman a Pey ni a AWS real. Pasos en `docs/prueba.md`.
+**Pruebas automatizadas:** `python -m unittest discover -s tests -p "test_*.py"` (60 pruebas). Las de integración requieren DynamoDB Local en el puerto 8000 con las tablas creadas y la variable `AWS_ENDPOINT_URL`; sin ella se omiten 12. No llaman a Pey ni a AWS real. Pasos en `docs/prueba.md`.
 
 ---
 

@@ -27,7 +27,7 @@ aws secretsmanager put-secret-value --secret-id <PeyApiKeySecretName> --secret-s
 aws secretsmanager put-secret-value --secret-id <PeyWebhookSecretName> --secret-string "whsec_..."
 ```
 
-**3. En Pey, registra el aviso de pago:** pon la `WebhookUrl` de tu despliegue como destino del evento `codi.qr.payment_received`. El secreto `whsec_...` que Pey te da para ese destino es el que guardaste en el paso 2.
+**3. En Pey, registra el aviso de pago:** pon la `WebhookUrl` de tu despliegue como destino de los eventos `codi.qr.payment_received` y `codi.pn.payment_received` (este segundo solo hace falta si activas CoDi Push). El secreto `whsec_...` que Pey te da para ese destino es el que guardaste en el paso 2.
 
 El webhook es parte de este proyecto y corre en tu cuenta: `POST /webhook/pey`, atendido por [`lambdas/webhook_pey`](../lambdas/webhook_pey/handler.py). No pasa por ningún intermediario.
 
@@ -51,7 +51,7 @@ python ops/keys.py issue --label "Mi tienda"
 
 Se muestra una sola vez. Guárdala.
 
-**5. Instala el plugin:** en WordPress, **Plugins → Añadir nuevo → Subir plugin** y sube `codi-gateway-woo-1.3.0.zip` (descárgalo de la demo o genéralo con `python plugin/build_zip.py`). Actívalo, ve a **WooCommerce → Ajustes → Pagos → CoDi Gateway**, pega la `ApiUrl` y tu llave `cgwp_live_…` y guarda. Al guardar, el plugin verifica la conexión.
+**5. Instala el plugin:** en WordPress, **Plugins → Añadir nuevo → Subir plugin** y sube `codi-gateway-woo-1.4.0.zip` (descárgalo de la demo o genéralo con `python plugin/build_zip.py`). Actívalo, ve a **WooCommerce → Ajustes → Pagos → CoDi Gateway**, pega la `ApiUrl` y tu llave `cgwp_live_…` y guarda. Al guardar, el plugin verifica la conexión.
 
 Listo: el método "Pago con CoDi (QR)" ya aparece en tu checkout. Si algo falta, el sistema no inventa nada: sin llave de Pey responde `503` y un pedido solo pasa a pagado cuando el backend confirma el cobro con Pey.
 
