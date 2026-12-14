@@ -1,0 +1,96 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AssumeCdkRoles",
+      "Effect": "Allow",
+      "Action": ["sts:AssumeRole", "sts:TagSession"],
+      "Resource": "arn:aws:iam::<CUENTA>:role/cdk-bounties-*"
+    },
+    {
+      "Sid": "ReadBootstrapVersion",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:<REGION>:<CUENTA>:parameter/cdk-bootstrap/bounties/version"
+    },
+    {
+      "Sid": "AssetBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload",
+        "s3:GetObjectTagging", "s3:PutObjectTagging", "s3:ListBucket", "s3:GetBucketLocation"
+      ],
+      "Resource": [
+        "arn:aws:s3:::cdk-bounties-assets-<CUENTA>-<REGION>",
+        "arn:aws:s3:::cdk-bounties-assets-<CUENTA>-<REGION>/*"
+      ]
+    },
+    {
+      "Sid": "DeployStacks",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:CreateStack", "cloudformation:UpdateStack", "cloudformation:DeleteStack",
+        "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents", "cloudformation:DescribeStackResources",
+        "cloudformation:ListStackResources", "cloudformation:GetTemplate", "cloudformation:GetTemplateSummary",
+        "cloudformation:CreateChangeSet", "cloudformation:DescribeChangeSet", "cloudformation:ExecuteChangeSet",
+        "cloudformation:DeleteChangeSet", "cloudformation:ValidateTemplate", "cloudformation:ListStacks",
+        "cloudformation:GetStackPolicy", "cloudformation:SetStackPolicy", "cloudformation:TagResource", "cloudformation:UntagResource"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:<REGION>:<CUENTA>:stack/CDKToolkit-bounties/*",
+        "arn:aws:cloudformation:<REGION>:<CUENTA>:stack/codi-gateway-shopify/*",
+        "arn:aws:cloudformation:<REGION>:<CUENTA>:stack/codi-gateway-woo/*"
+      ]
+    },
+    {
+      "Sid": "OpsSecrets",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:GetSecretValue", "secretsmanager:PutSecretValue",
+        "secretsmanager:DescribeSecret", "secretsmanager:ListSecretVersionIds"
+      ],
+      "Resource": "arn:aws:secretsmanager:<REGION>:<CUENTA>:secret:codi-gateway-*"
+    },
+    {
+      "Sid": "OpsDynamo",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem",
+        "dynamodb:Query", "dynamodb:Scan", "dynamodb:DescribeTable"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:<REGION>:<CUENTA>:table/codi-shopify-*",
+        "arn:aws:dynamodb:<REGION>:<CUENTA>:table/codi-shopify-*/index/*",
+        "arn:aws:dynamodb:<REGION>:<CUENTA>:table/codi-gateway-woo-*",
+        "arn:aws:dynamodb:<REGION>:<CUENTA>:table/codi-gateway-woo-*/index/*"
+      ]
+    },
+    {
+      "Sid": "OpsLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogStreams", "logs:FilterLogEvents",
+        "logs:GetLogEvents", "logs:StartQuery", "logs:GetQueryResults"
+      ],
+      "Resource": [
+        "arn:aws:logs:<REGION>:<CUENTA>:log-group:/aws/lambda/codi-*",
+        "arn:aws:logs:<REGION>:<CUENTA>:log-group:/aws/lambda/codi-*:*"
+      ]
+    },
+    {
+      "Sid": "OpsLogsList",
+      "Effect": "Allow",
+      "Action": "logs:DescribeLogGroups",
+      "Resource": "*"
+    },
+    {
+      "Sid": "OpsInvokeLambda",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": [
+        "arn:aws:lambda:<REGION>:<CUENTA>:function:codi-shopify-*",
+        "arn:aws:lambda:<REGION>:<CUENTA>:function:codi-gateway-woo-*"
+      ]
+    }
+  ]
+}

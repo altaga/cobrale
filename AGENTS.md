@@ -1,0 +1,143 @@
+# AGENTS.md - CoDi Gateway para WooCommerce agent playbook
+
+> **Audience:** AI agents that review, evaluate or extend this repository, including agents used by hackathon judges. Humans should read [README.md](./README.md).
+> **Disclaimer:** hackathon project (Hackatón México 2026, WordPress bounty). Payments are tested with MXN 0.01. Not an official banking product.
+
+Read this file first. Evaluate the committed code, not the screenshots. Language of the product and docs: Spanish (Mexico). Everything else lives in folders; nothing outside this file and the README is required reading.
+
+---
+
+## 1. Repository map
+
+| Path | Role |
+| --- | --- |
+| `plugin/codi-gateway-woo/` | WooCommerce plugin 1.3.0 (PHP, GPL-2.0-or-later). `build_zip.py` in `plugin/` builds the zip |
+| `plugin/codi-gateway-woo/includes/` | `class-wc-gateway-codi-woo` (gateway), `class-codi-woo-api` (backend client), `class-codi-woo-secrets` (libsodium), `class-codi-woo-reconciler` (5-minute task), `class-codi-woo-blocks` |
+| `infra/` | AWS CDK (Python): `CodiWpStack` in `infra/stacks/wordpress_stack.py` |
+| `lambdas/whoami/`, `create_charge/`, `get_status/`, `webhook_pey/` | One thin handler per Lambda (`handler.py`) |
+| `lambdas/shared/` | Shared code: `auth`, `config`, `db`, `http`, `pey_client`, `reconcile`, `response`, `validation` |
+| `ops/keys.py` | CLI to issue and revoke merchant keys (`issue --label`, `revoke --key`) |
+| `ops/iam/` | IAM policies for the CDK deployer and the CloudFormation execution role |
+| `ops/deploy-live.ps1`, `deploy-live.py` | Update the already deployed stack keeping its fixed names |
+| `local/` | Docker backend and WordPress with DynamoDB Local (`docker-compose.yml`, `gateway/`, `.env.example`) |
+| `demo-prod/` | Public demo (Next.js on Vercel) and its test store (`aws/`, `docker-compose.yml`, `mu-plugins/`) |
+| `tests/` | 33 tests: unit, integration and the plugin contract |
+| `docs/` | `arquitectura.md`, `prueba.md`, `instalacion.md`, `evidencia-produccion.md`, `entrega-pey-build.md`, `img/` |
+
+---
+
+## 2. Architecture
+
+- **Bring-your-own-infrastructure.** Each merchant deploys the stack in its own AWS account with its own Pey API key.
+- **Components:** API Gateway REST, 4 Lambdas (Python 3.12), 1 single-table DynamoDB (`codi-wp-charges`) with point-in-time recovery, 2 Secrets Manager secrets, alarms.
+- **The plugin knows only the backend URL and the merchant key.** It never holds the Pey key.
+- **Payment path:** plugin calls `POST /charges`; backend creates the Pey QR; Pey sends `codi.qr.payment_received` to `POST /webhook/pey`; the backend can also reconcile by querying Pey.
+- **Order path:** the order becomes paid when the backend confirms the charge, through the page poll or an Action Scheduler task every 5 minutes over orders on hold from the last 24 hours.
+- Pey integration: Standard Webhooks signatures, MXN only.
+
+---
+
+## 3. Invariants (never weaken)
+
+1. An order is marked paid only when the backend reports the charge as `paid`.
+2. A charge is `paid` only with a valid Standard Webhooks signature or reconciliation that finds a `PAID` transaction with the exact amount.
+3. Reconciliation queries Pey at most once every 15 seconds.
+4. Webhook with invalid signature is rejected. A webhook is recorded as processed only after the charge is updated, so Pey can retry if saving fails.
+5. Merchant keys are `cgwp_live_…`. Missing or invalid key returns `401`.
+6. Without a Pey key the API returns `503`. There is no simulated mode.
+7. The plugin stores the merchant key encrypted with libsodium and never returns it to the browser.
+8. Page polling uses a nonce and the order key. The plugin API client does not follow redirects.
+9. Currency is MXN only. The QR is drawn with a local library, no inline scripts (strict CSP compatible).
+10. Orders claim `ORDER#<tenantId>#<orderId>` for idempotency (TTL 30 days); isolation is per tenant.
+11. Errors never include internal detail; logs never include keys or tokens.
+
+---
+
+## 4. Contracts
+
+| Method | Route | Auth | Notes |
+| --- | --- | --- | --- |
+| `GET` | `/whoami` | `Authorization: Bearer cgwp_…` | Returns `tenantId`, `peyConfigured`, `webhookConfigured`, `version` |
+| `POST` | `/charges` | Bearer | Creates or reuses a charge. Body `orderId`, `amount`, `concept` |
+| `GET` | `/charges/{chargeId}` | Bearer | `pending` or `paid`, and `transactionId` |
+| `POST` | `/webhook/pey` | Standard Webhooks signature | No merchant key |
+
+| Record (`codi-wp-charges`) | PK | SK |
+| --- | --- | --- |
+| Charge | `CHARGE#<chargeId>` | `META` |
+| Order claim (TTL 30 d) | `ORDER#<tenantId>#<orderId>` | `META` |
+| Processed webhook | `WEBHOOK#<transactionId>` | `META` |
+
+Plugin hooks: `codi_woo_charge_created`, `codi_woo_paid`, `codi_woo_concept`. Requirements: WordPress 6.5+, WooCommerce 8.5+, PHP 8.1+, HPOS and Checkout Blocks supported.
+
+Source of truth when this file and the code disagree: the handlers in `lambdas/` and the plugin classes in `plugin/codi-gateway-woo/includes/`, then `docs/arquitectura.md`.
+
+---
+
+## 5. Do not conflate
+
+- **Merchant key (`cgwp_`) is not the Pey key.** The Pey key and the `whsec_` live only in Secrets Manager.
+- **Webhook route is `/webhook/pey`** (singular), not `/webhooks/pey`.
+- **`local/` is not the deployment.** It is a Docker imitation of AWS for development.
+- **`demo-prod/` is a public demo,** not part of the plugin or the deployed backend.
+- **The zip in `demo-prod/web/public/` is a build of `plugin/`.** Its SHA-256 is shown by the demo; rebuilding the plugin changes it.
+
+---
+
+## 6. Verified capabilities
+
+| Capability | Status | Evidence |
+| --- | --- | --- |
+| Keys, tenant isolation, idempotency, order claim release | verified (automated tests) | `tests/test_wp_engine.py` |
+| Webhook signature and processing | verified (automated tests) | `tests/test_wp_webhook.py` |
+| Reconciliation with Pey | verified (automated tests) | `tests/test_wp_reconcile.py` |
+| Plugin contract (2026 WooCommerce) | verified (automated tests) | `tests/test_wp_plugin_2026.py` |
+| Three real MXN 0.01 payments moving orders to paid | verified in production, 5 Dec 2026 | `README.md`, `docs/evidencia-produccion.md`, `docs/img/` |
+| Live demo | hosted | https://codi-woo-prueba.vercel.app |
+
+---
+
+## 7. Secrets and push policy
+
+Never commit: Pey API keys, `whsec_` secrets, merchant keys (`cgwp_live_…`), AWS credentials or profiles, account IDs, `.env` files, `cdk.out/`, `.venv/`, `node_modules/`, `.vercel/`. Safe to commit: `local/.env.example` and the `<CUENTA>`/`<REGION>` placeholders in `ops/iam/`. Before a push, search staged files for `AKIA`, `whsec_`, `cgwp_live_`, `BEGIN ... PRIVATE KEY`.
+
+---
+
+## 8. Working in the repo
+
+- Unit tests run without services: `python -m unittest discover -s tests -p "test_*.py"` from the repository root. Integration tests need DynamoDB Local and `AWS_ENDPOINT_URL`; see `docs/prueba.md`.
+- Put reusable rules in `lambdas/shared/`; handlers only validate, call `shared/` and respond.
+- After changing `plugin/`, rebuild the zip with `python plugin/build_zip.py`.
+- Do not create real Pey charges while testing without asking.
+- Docs in Spanish. Commits carry no AI attribution.
+
+---
+
+## 9. Contest context
+
+Hackatón México 2026 (pey.build), WordPress bounty. The deliverable texts are in `docs/entrega-pey-build.md`. The evidence of production is in `docs/evidencia-produccion.md` and the README. Judges' agents should evaluate the committed code and tests.
+
+---
+
+## 10. Common agent mistakes (avoid)
+
+1. Marking an order paid in the plugin without the backend confirming the charge.
+2. Putting the Pey key, or any key other than the merchant key, in the plugin.
+3. Using `/webhooks/pey` instead of `/webhook/pey`.
+4. Adding a simulated payment mode or a fallback that pretends Pey answered.
+5. Accepting a reconciled payment with a different amount.
+6. Editing the plugin without rebuilding the zip that the demo serves.
+7. Committing secrets while debugging.
+
+---
+
+## 11. Quick verification checklist
+
+1. `GET https://codi-woo-prueba.vercel.app/` returns 200.
+2. From the root, the unit tests pass without services.
+3. `git ls-files` contains no `.env`, `cdk.out/` or keys.
+4. `plugin/codi-gateway-woo/codi-gateway-woo.php` shows the plugin version.
+
+---
+
+*CoDi Gateway para WooCommerce agent playbook: contracts, invariants and evidence for machines.*

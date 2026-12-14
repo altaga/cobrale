@@ -1,0 +1,9 @@
+# Lo que pip instala aquí para empaquetar la Lambda no se versiona.
+/*
+!/.gitignore
+!/requirements.txt
+!/shared/
+!/create_charge/
+!/get_status/
+!/webhook_pey/
+!/whoami/

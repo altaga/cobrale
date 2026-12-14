@@ -1,0 +1,107 @@
+# Entorno local de CoDi Gateway para WooCommerce: solo hace falta Docker.
+#
+#   docker compose -f local/docker-compose.yml up --build
+#
+#   API:        http://127.0.0.1:4102/health
+#   WordPress:  http://127.0.0.1:8085  (admin / adminadmin, solo local)
+
+name: codi-woo-local
+
+x-aws-local: &aws-local
+  AWS_ENDPOINT_URL: http://dynamodb:8000
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  # Sin credenciales reales de Pey los cobros fallan explícitamente (503). No hay modo simulado.
+  PEY_API_BASE: https://api.pey.mx
+  PEY_API_KEY: ${PEY_API_KEY:-}
+  PEY_WEBHOOK_SECRET: ${PEY_WEBHOOK_SECRET:-}
+
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:2.5.2
+    command: "-jar DynamoDBLocal.jar -sharedDb -inMemory"
+    ports:
+      - "8000:8000"
+
+  dynamodb-init:
+    image: python:3.12-slim
+    depends_on:
+      - dynamodb
+    working_dir: /work
+    volumes:
+      - .:/work:ro
+    environment:
+      <<: *aws-local
+    command: >
+      sh -c "pip install --quiet boto3==1.35.99 && python create_tables.py"
+
+  wordpress-api:
+    build:
+      context: ./gateway
+    volumes:
+      - ./gateway/app.py:/app/app.py:ro
+      - ../lambdas:/lambdas:ro
+    environment:
+      <<: *aws-local
+      LAMBDAS_DIR: /lambdas
+      CHARGES_TABLE: codi-wp-charges
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "4102:8080"
+    depends_on:
+      dynamodb-init:
+        condition: service_completed_successfully
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: rootpass
+    volumes:
+      - wp_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-prootpass"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  wordpress:
+    image: wordpress:6.7-php8.2-apache
+    ports:
+      - "8085:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_data:/var/www/html
+      - ../plugin/codi-gateway-woo:/var/www/html/wp-content/plugins/codi-gateway-woo
+    depends_on:
+      db:
+        condition: service_healthy
+
+  wp-init:
+    image: wordpress:cli-php8.2
+    user: "33:33"
+    depends_on:
+      - wordpress
+      - wordpress-api
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_data:/var/www/html
+      - ../plugin/codi-gateway-woo:/var/www/html/wp-content/plugins/codi-gateway-woo
+      - ./init.sh:/init.sh:ro
+    entrypoint: ["sh", "/init.sh"]
+    restart: "no"
+
+volumes:
+  wp_db:
+  wp_data:

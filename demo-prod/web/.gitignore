@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.vercel/
+.env
+.env.local
+next-env.d.ts
+*.tsbuildinfo
+
+# El entregable que la página ofrece para descargar.
+!public/codi-gateway-woo-1.3.0.zip
+
+.vercel
