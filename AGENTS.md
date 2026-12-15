@@ -22,7 +22,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | `local/` | Docker backend and WordPress with DynamoDB Local (`docker-compose.yml`, `gateway/`, `.env.example`) |
 | `demo-prod/` | Public demo (Next.js on Vercel) and its test store (`aws/`, `docker-compose.yml`, `mu-plugins/`) |
 | `tests/` | 60 tests: unit, integration (DynamoDB Local) and the plugin contract |
-| `docs/` | `arquitectura.md`, `prueba.md`, `instalacion.md`, `evidencia-produccion.md`, `entrega-pey-build.md`, `img/` |
+| `docs/img/` | Screenshots and logo. All documentation is in `README.md` |
 
 ---
 
@@ -70,7 +70,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 
 Plugin hooks: `codi_woo_charge_created`, `codi_woo_paid`, `codi_woo_concept`. Requirements: WordPress 6.5+, WooCommerce 8.5+, PHP 8.1+, HPOS and Checkout Blocks supported.
 
-Source of truth when this file and the code disagree: the handlers in `lambdas/` and the plugin classes in `plugin/codi-gateway-woo/includes/`, then `docs/arquitectura.md`.
+Source of truth when this file and the code disagree: the handlers in `lambdas/` and the plugin classes in `plugin/codi-gateway-woo/includes/`, then `README.md`.
 
 ---
 
@@ -92,7 +92,7 @@ Source of truth when this file and the code disagree: the handlers in `lambdas/`
 | Webhook signature and processing | verified (automated tests) | `tests/test_wp_webhook.py` |
 | Reconciliation with Pey | verified (automated tests) | `tests/test_wp_reconcile.py` |
 | Plugin contract (2026 WooCommerce) | verified (automated tests) | `tests/test_wp_plugin_2026.py` |
-| Three real MXN 0.01 payments moving orders to paid | verified in production, 5 Dec 2026 | `README.md`, `docs/evidencia-produccion.md`, `docs/img/` |
+| Three real MXN 0.01 payments moving orders to paid | verified in production, 5 Dec 2026 | `README.md`, `docs/img/` |
 | Live demo | hosted | https://codi-woo-prueba.vercel.app |
 
 ---
@@ -105,7 +105,7 @@ Never commit: Pey API keys, `whsec_` secrets, merchant keys (`cgwp_live_…`), A
 
 ## 8. Working in the repo
 
-- Unit tests run without services: `python -m unittest discover -s tests -p "test_*.py"` from the repository root. Integration tests need DynamoDB Local and `AWS_ENDPOINT_URL`; see `docs/prueba.md`.
+- Unit tests run without services: `python -m unittest discover -s tests -p "test_*.py"` from the repository root. Integration tests need DynamoDB Local and `AWS_ENDPOINT_URL`; see the «Pruebas» section of `README.md`.
 - Put reusable rules in `lambdas/shared/`; handlers only validate, call `shared/` and respond.
 - After changing `plugin/`, rebuild the zip with `python plugin/build_zip.py`.
 - Do not create real Pey charges while testing without asking.
@@ -115,7 +115,7 @@ Never commit: Pey API keys, `whsec_` secrets, merchant keys (`cgwp_live_…`), A
 
 ## 9. Contest context
 
-Hackatón México 2026 (pey.build), WordPress bounty. The deliverable texts are in `docs/entrega-pey-build.md`. The evidence of production is in `docs/evidencia-produccion.md` and the README. Judges' agents should evaluate the committed code and tests.
+Hackatón México 2026 (pey.build), WordPress bounty. The evidence of production is in the README. Judges' agents should evaluate the committed code and tests.
 
 ---
 

@@ -10,7 +10,7 @@
 
 - **DEMO EN VIVO:** [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app)
 - **PRUEBAS EN PRODUCCIÓN:** [salta a la evidencia](#probado-en-producción)
-- **DOCUMENTOS:** [Arquitectura](./docs/arquitectura.md) · [Prueba](./docs/prueba.md) · [Instalación](./docs/instalacion.md) · [Evidencia de AWS](./docs/evidencia-produccion.md) · [Textos de entrega](./docs/entrega-pey-build.md)
+- **EN ESTE README:** [Instalación](#instalación) · [El plugin](#el-plugin-140) · [API](#api) · [Arquitectura](#cómo-está-hecho) · [Pruebas](#pruebas) · [Evidencia de AWS](#evidencia-de-aws)
 - **CÓDIGO:** [`plugin/codi-gateway-woo/`](./plugin/codi-gateway-woo/) · [`infra/`](./infra/) · [`lambdas/`](./lambdas/) · [`demo-prod/web/`](./demo-prod/web/) · [`tests/`](./tests/)
 - **PARA AGENTES:** [AGENTS.md](./AGENTS.md)
 
@@ -41,10 +41,11 @@ El pedido pasa a pagado solo cuando el backend confirma el cobro con Pey, por el
 
 ## Probado en producción
 
-Funciona hoy en una tienda WooCommerce real, con el backend real en AWS y el API real de Pey. Se hicieron **tres cobros reales** de $0.01 MXN con una app bancaria y los tres pasaron a *Pagado*.
+Funciona hoy en una tienda WooCommerce real, con el backend real en AWS y el API real de Pey. Se hicieron **tres cobros reales** de $0.01 MXN con una app bancaria y los tres pasaron a *Pagado*. También se probó **CoDi Push** contra el backend desplegado: la solicitud llegó a la app del banco, se autorizó el 15 dic 2026 y el aviso firmado de Pey dejó el cobro en `paid`.
 
 | Cobro | Transacción de Pey | Fecha |
 | --- | --- | --- |
+| $0.01 MXN (CoDi Push, directo al backend) | `01M9XV65VCK0EX392JPA0J3BAN` | 15 dic 2026 |
 | $0.01 MXN | `01M92PZ66DHJRFA59RBTNSW1JB` | 5 dic 2026 |
 | $0.01 MXN | `01M92D60S7BQED13VCP9YC6D2K` | 5 dic 2026 |
 | $0.01 MXN | `01M92CP5QT71A9C4VB94YEMJQF` | 5 dic 2026 |
@@ -129,16 +130,162 @@ Las dos entradas de un pago al pedido son el aviso firmado de Pey y la conciliac
 | **Pey** | Cobra con CoDi y avisa con una firma Standard Webhooks | Toca la tienda directamente |
 | **Comerciante** | Pone su cuenta AWS, su llave de Pey y su llave de comercio | Comparte esas llaves con el plugin |
 
+### Modelo de datos y estados
+
+| Registro | PK | SK |
+| --- | --- | --- |
+| Cobro | `CHARGE#<chargeId>` | `META` |
+| Claim de pedido (idempotencia, TTL 30 d) | `ORDER#<tenantId>#<orderId>` | `META` |
+| Webhook procesado | `WEBHOOK#<transactionId>` | `META` |
+| Llave de comercio | `KEY#<sha256>` | `META` |
+
+GSI: `GSI-NumRef`, `GSI-PeyQrId`.
+
+```
+(sin cobro) --POST /charges--> pending --(webhook de Pey o conciliación)--> paid
+```
+
+Transición condicional (`ConditionExpression`):
+
+- `pending → paid` solo si el monto coincide y el estado sigue en `pending`. El webhook y la conciliación exigen el monto exacto, al centavo.
+
+### Seguridad
+
+| Control | Dónde |
+| --- | --- |
+| Llave de comercio solo como hash; revocación con `revoked` | `shared/auth.py`, `shared/db.py`, `ops/keys.py` |
+| Ownership (BOLA): un cobro de otro comercio responde `404` | `get_status` |
+| Fail-closed: sin secreto de Pey → `503`; firma inválida → `401` | `shared/config.py`, `webhook_pey` |
+| Webhook con Standard Webhooks; deduplicado por `transactionId` | `webhook_pey` |
+| Plugin: AJAX con nonce **y** clave del pedido (`hash_equals`) | `class-wc-gateway-codi-woo.php` |
+| Plugin: llave cifrada, nunca en HTML ni en respuestas | `class-codi-woo-secrets.php` |
+| Plugin: `http://` solo en local con `CODI_WOO_ALLOW_HTTP` | `class-codi-woo-api.php` |
+| Sin CORS en API Gateway (la tienda llama al backend desde PHP) | `infra/stacks/wordpress_stack.py` |
+| Límites: throttling de stage, body de 8 KB | `infra`, `shared/http.py` |
+
 ## API
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `GET` | `/whoami` | Verifica la llave de comercio; devuelve `tenantId`, `peyConfigured`, `webhookConfigured`, `version` |
-| `POST` | `/charges` | Crea (o reutiliza) un cobro CoDi. Body: `orderId`, `amount`, `concept` |
+| `POST` | `/charges` | Crea (o reutiliza) un cobro CoDi. Body: `orderId`, `amount`, `concept`; opcional `method` (`qr` o `push`) y, para push, `phoneNumber` de 10 dígitos |
 | `GET` | `/charges/{chargeId}` | Estado del cobro (`pending` / `paid`) y `transactionId` |
 | `POST` | `/webhook/pey` | Aviso de Pey con firma Standard Webhooks |
 
 Las rutas de comercio exigen `Authorization: Bearer cgwp_…`. Los errores no incluyen detalles internos, y sin llave de Pey la API responde `503`.
+
+## Instalación
+
+Necesitas: una cuenta de AWS con AWS CLI configurado, Python 3.12, Node.js, una llave de API de Pey y una tienda WordPress 6.5+ con WooCommerce y PHP 8.1+.
+
+**1. Despliega el backend** (una sola vez, en tu cuenta de AWS):
+
+```powershell
+cd infra
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+pip install -r ../lambdas/requirements.txt -t ../lambdas/
+cdk bootstrap
+cdk deploy CodiWpStack
+```
+
+Al terminar te da `ApiUrl`, `WebhookUrl` y los nombres de dos secretos. Los vas a usar abajo.
+
+**2. Guarda tu llave de Pey** en AWS (nunca en el código):
+
+```bash
+aws secretsmanager put-secret-value --secret-id <PeyApiKeySecretName> --secret-string "<tu llave de Pey>"
+aws secretsmanager put-secret-value --secret-id <PeyWebhookSecretName> --secret-string "whsec_..."
+```
+
+**3. En Pey, registra el aviso de pago:** pon la `WebhookUrl` de tu despliegue como destino de los eventos `codi.qr.payment_received` y `codi.pn.payment_received` (este segundo solo hace falta si activas CoDi Push). El secreto `whsec_...` que Pey te da para ese destino es el que guardaste en el paso 2.
+
+El webhook es parte de este proyecto y corre en tu cuenta: `POST /webhook/pey`, atendido por [`lambdas/webhook_pey`](./lambdas/webhook_pey/handler.py). No pasa por ningún intermediario.
+
+- Rechaza todo aviso sin una firma Standard Webhooks válida.
+- Registra el aviso como procesado solo después de marcar el cobro; si falla al guardar, Pey puede reintentar.
+- Solo marca como pagado un cobro pendiente cuyo monto coincide con lo pagado.
+
+Para comprobar que quedó publicado y protegido, un aviso sin firma debe responder `401`:
+
+```powershell
+curl.exe -i -X POST "<WebhookUrl>" -d "{}"
+```
+
+**4. Crea tu llave de comercio:**
+
+```powershell
+cd ..   # raíz del proyecto
+$env:CHARGES_TABLE = "codi-wp-charges"
+python ops/keys.py issue --label "Mi tienda"
+```
+
+Se muestra una sola vez. Guárdala.
+
+**5. Instala el plugin:** en WordPress, **Plugins → Añadir nuevo → Subir plugin** y sube `codi-gateway-woo-1.4.0.zip` (genéralo con `python plugin/build_zip.py`). Actívalo, ve a **WooCommerce → Ajustes → Pagos → CoDi Gateway**, pega la `ApiUrl` y tu llave `cgwp_live_…` y guarda. Al guardar, el plugin verifica la conexión.
+
+Listo: el método «Pago con CoDi» ya aparece en tu checkout. Si algo falta, el sistema no inventa nada: sin llave de Pey responde `503` y un pedido solo pasa a pagado cuando el backend confirma el cobro con Pey.
+
+## Pruebas
+
+Con Docker, desde la raíz del repositorio. Las pruebas no llaman a Pey ni a AWS; sin `AWS_ENDPOINT_URL` las de integración se omiten.
+
+```bash
+docker compose -f local/docker-compose.yml up -d --build
+docker run --rm --network codi-woo-local_default -v "$PWD:/src:ro" -w /src -e AWS_ENDPOINT_URL=http://dynamodb:8000 -e AWS_DEFAULT_REGION=us-east-1 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local codi-woo-local-wordpress-api python -m unittest discover -s tests -p "test_*.py"
+```
+
+El backend local responde en `http://127.0.0.1:4102`: `/whoami` sin llave da `401` y, sin llave de Pey, `POST /charges` da `503`.
+
+## Evidencia de AWS
+
+Salida real de `aws cloudformation describe-stacks --stack-name codi-gateway-woo`, tomada el 6 dic 2026, sin ID de cuenta, ARN ni URLs.
+
+- Estado: **UPDATE_COMPLETE**, región us-east-1
+- Creado: 2026-12-03T23:23:13 UTC · Última actualización: 2026-12-05T06:37:06 UTC
+
+| Recurso de AWS | Cantidad |
+| --- | --- |
+| `ApiGateway::Account` | 1 |
+| `ApiGateway::Deployment` | 1 |
+| `ApiGateway::Method` | 4 |
+| `ApiGateway::Resource` | 5 |
+| `ApiGateway::RestApi` | 1 |
+| `ApiGateway::Stage` | 1 |
+| `CloudWatch::Alarm` | 4 |
+| `DynamoDB::Table` | 1 |
+| `IAM::Policy` | 4 |
+| `IAM::Role` | 5 |
+| `Lambda::Function` | 4 |
+| `Lambda::Permission` | 8 |
+| `Logs::LogGroup` | 4 |
+| `SNS::Topic` | 1 |
+| `SecretsManager::Secret` | 2 |
+
+Funciones Lambda:
+
+- `codi-gateway-woo-CreateChargeFn` · UPDATE_COMPLETE
+- `codi-gateway-woo-GetStatusFn` · UPDATE_COMPLETE
+- `codi-gateway-woo-WebhookPeyFn` · UPDATE_COMPLETE
+- `codi-gateway-woo-WhoamiFn` · UPDATE_COMPLETE
+
+## Pago por CoDi Push
+
+Cobro real de $0.01 MXN pedido con `method: "push"` al backend desplegado (`codi-gateway-woo`), el 15 dic 2026. La solicitud se autorizó en la app del banco.
+
+| Qué | Resultado |
+| --- | --- |
+| Cobro | `22ecd568-acbc-460c-ba15-cd30dcf61da7` |
+| Transacción de Pey | `01M9XV65VCK0EX392JPA0J3BAN` |
+| Creado / pagado (UTC) | 21:54:24 / 21:59:43 |
+| Quién lo marcó pagado | El aviso firmado `codi.pn.payment_received` (la fila ya estaba en `paid` en DynamoDB antes de consultar el API) |
+
+La prueba fue directa al backend, sin pasar por una tienda WooCommerce.
+
+### La demo y su tienda de prueba
+
+La página (`demo-prod/web`) habla con una tienda WooCommerce de prueba alojada en AWS (EC2 y CloudFront, pila `codi-gateway-woo-store` en `demo-prod/aws/`) mediante una API firmada que solo existe en la demo (`demo-prod/mu-plugins/`) y no es parte del entregable.
 
 ## Qué contiene el repositorio
 
@@ -147,7 +294,7 @@ Todo está en carpetas; aparte de este README y de [AGENTS.md](./AGENTS.md) no h
 ```
 .
 ├── README.md · AGENTS.md
-├── docs/        arquitectura, prueba, instalación, evidencia de AWS, textos de entrega e img/
+├── docs/img/    capturas
 ├── plugin/      codi-gateway-woo (GPL-2.0-or-later) y build_zip.py
 ├── infra/       CDK (CodiWpStack)
 ├── lambdas/     shared/ (código común) · whoami · create_charge · get_status · webhook_pey
