@@ -1,6 +1,6 @@
-# CoDi Gateway para WooCommerce
+# Cóbrale para WooCommerce
 
-<p align="center"><img src="./docs/img/logo.svg" width="96" alt="CoDi Gateway"></p>
+<p align="center"><img src="./docs/img/logo.svg" width="96" alt="Cóbrale"></p>
 
 <h3 align="center">Tu cliente elige <i>Pago con CoDi (QR)</i> en el checkout, paga con la app de su banco<br>y el pedido de WooCommerce pasa solo de <i>En espera</i> a <i>Pagado</i>.</h3>
 
