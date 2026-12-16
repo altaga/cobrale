@@ -88,13 +88,14 @@ Capturas reales del 6 dic 2026, con el ID de cuenta y las URLs tapados. Cada una
 
 ![API Gateway](./docs/img/aws-api-gateway.png)
 
-**¿Se movió dinero de verdad?** Las mismas transacciones en el panel de Pey y en la app del banco:
+**¿Se movió dinero de verdad?** Las mismas transacciones aparecen en el panel de Pey:
 
-![Panel de Pey](./docs/img/pey-transacciones.png)
+![Transacciones en el panel de Pey](./docs/img/pey-transacciones.png)
 
-![App del banco](./docs/img/banco.png)
+En el panel se ven las transacciones de este proyecto (`01M92PZ66DHJRFA59RBTNSW1JB`, `01M92D60S7BQED13VCP9YC6D2K` y `01M92CP5QT71A9C4VB94YEMJQF`); lo que no pertenece a él está tapado. Del otro lado, la app del banco de quien pagó muestra el mismo cargo:
 
-En el panel de Pey se ven las transacciones de este proyecto (`01M92PZ66DHJRFA59RBTNSW1JB`, `01M92D60S7BQED13VCP9YC6D2K` y `01M92CP5QT71A9C4VB94YEMJQF`). Lo que no pertenece a él está tapado en las capturas.
+<p align="center"><img src="./docs/img/banco.png" alt="El cargo de $0.01 en la app del banco" width="260"></p>
+<p align="center"><sub>La app bancaria con el cobro CoDi de $0.01 MXN.</sub></p>
 
 ## El plugin (1.4.0)
 
