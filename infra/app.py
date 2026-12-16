@@ -10,6 +10,7 @@ o de la configuración de AWS CLI del operador.
 """
 
 import os
+from pathlib import Path
 
 import aws_cdk as cdk
 
@@ -31,5 +32,17 @@ CodiWpStack(
     ),
     description="CoDi Gateway para WordPress/WooCommerce (API de cobros CoDi con Pey)",
 )
+
+# La demo pública vive en demo-prod/ y no es parte del plugin: solo se despliega si está.
+if (Path(__file__).resolve().parents[1] / "demo-prod" / "web").is_dir():
+    from stacks.demo_stack import CodiWpDemoStack
+
+    CodiWpDemoStack(
+        app,
+        "CodiWpDemoStack",
+        stack_name="codi-gateway-woo-web",
+        env=cdk.Environment(region="us-east-1"),
+        description="CoDi Gateway WooCommerce: demo publica (Next.js en Lambda + API Gateway)",
+    )
 
 app.synth()

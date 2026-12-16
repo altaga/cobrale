@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd /var/www/html
-ZIP=/dist/codi-gateway-woo-1.3.0.zip
+ZIP=/dist/codi-gateway-woo-1.4.0.zip
 
 i=0
 until [ -f wp-config.php ] && php -r 'mysqli_report(MYSQLI_REPORT_OFF); exit(@mysqli_connect(getenv("WORDPRESS_DB_HOST"), getenv("WORDPRESS_DB_USER"), getenv("WORDPRESS_DB_PASSWORD"), getenv("WORDPRESS_DB_NAME")) ? 0 : 1);'; do
@@ -50,7 +50,7 @@ wp rewrite structure '/%postname%/' --hard
 wp wc tool run install_pages --user=admin
 
 wp option update woocommerce_codi_gateway_woo_settings \
-  "{\"enabled\":\"yes\",\"title\":\"Pago con CoDi (QR)\",\"description\":\"Paga escaneando un código QR desde tu aplicación bancaria.\",\"api_base_url\":\"${CODI_WP_API_BASE%/}\",\"require_mxn\":\"yes\",\"debug_log\":\"yes\"}" \
+  "{\"enabled\":\"yes\",\"title\":\"Pago con CoDi (QR)\",\"description\":\"Paga escaneando un código QR desde tu aplicación bancaria.\",\"api_base_url\":\"${CODI_WP_API_BASE%/}\",\"require_mxn\":\"yes\",\"enable_push\":\"yes\",\"debug_log\":\"yes\"}" \
   --format=json
 
 # La llave se guarda cifrada con la misma clase que usa la pantalla de ajustes.

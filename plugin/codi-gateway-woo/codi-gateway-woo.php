@@ -135,6 +135,10 @@ add_action( 'wp_enqueue_scripts', static function (): void {
 		return;
 	}
 	if ( ! is_order_received_page() && ! is_checkout_pay_page() ) {
+		// En el checkout (clásico o por bloques) solo hacen falta los estilos de la forma de pago.
+		if ( is_checkout() ) {
+			wp_enqueue_style( 'codi-woo', CODI_WOO_PLUGIN_URL . 'assets/css/codi-woo.css', [], CODI_WOO_VERSION );
+		}
 		return;
 	}
 

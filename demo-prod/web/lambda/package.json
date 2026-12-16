@@ -1,0 +1,8 @@
+{
+  "name": "codi-woo-demo-loader",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.700.0"
+  }
+}

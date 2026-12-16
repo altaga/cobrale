@@ -6,7 +6,7 @@ import path from "node:path";
 
 /** Datos leídos del zip que esta misma página ofrece para descargar. */
 
-export const ZIP_NAME = "codi-gateway-woo-1.3.0.zip";
+export const ZIP_NAME = "codi-gateway-woo-1.4.0.zip";
 
 export async function readPackage() {
   const bytes = await readFile(path.join(process.cwd(), "public", ZIP_NAME));
@@ -36,9 +36,9 @@ function listZip(zip: Buffer) {
 }
 
 const SHOTS = [
-  { file: "plugins.png", width: 1650, height: 1299, title: "Plugins", text: "Instalado desde el zip y activo, con WooCommerce como requisito declarado." },
+  { file: "plugins.png", width: 1650, height: 1350, title: "Plugins", text: "Instalado desde el zip y activo, con WooCommerce como requisito declarado." },
   { file: "ajustes.png", width: 1680, height: 1350, title: "WooCommerce › Ajustes › Pagos", text: "Pantalla de configuración propia. La URL del backend aparece difuminada a propósito." },
-  { file: "checkout.png", width: 907, height: 352, title: "Checkout de la tienda", text: "El método de pago en el checkout por bloques de WooCommerce." },
+  { file: "checkout.png", width: 908, height: 464, title: "Checkout de la tienda", text: "El método de pago en el checkout por bloques de WooCommerce." },
   { file: "qr.png", width: 1650, height: 1200, title: "Pedido recibido", text: "El QR que el módulo dibuja en la página del pedido." },
   { file: "pedido-pagado.png", width: 1650, height: 1200, title: "Pedido pagado en el administrador", text: "La nota del pedido registra la transacción de Pey." },
 ];

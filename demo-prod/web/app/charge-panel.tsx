@@ -14,6 +14,8 @@ export function ChargePanel({ enabled }: { enabled: boolean }) {
   const [state, setState] = useState<OrderState | null>(null);
   const [error, setError] = useState("");
   const [left, setLeft] = useState(0);
+  const [method, setMethod] = useState<"qr" | "push">("qr");
+  const [phone, setPhone] = useState("");
   const [creating, startTransition] = useTransition();
 
   const paid = state?.paid === true;
@@ -54,7 +56,7 @@ export function ChargePanel({ enabled }: { enabled: boolean }) {
   const create = () =>
     startTransition(async () => {
       setError("");
-      const result = await startCharge().catch(() => null);
+      const result = await startCharge(method, phone).catch(() => null);
       if (result?.ok) {
         setState(null);
         setLeft(Math.max(0, Math.round(result.data.expiresAt - Date.now() / 1000)));
@@ -70,7 +72,11 @@ export function ChargePanel({ enabled }: { enabled: boolean }) {
       <h2 id="till-title">{charge ? `Pedido ${charge.number}` : "Compra de prueba"}</h2>
       <p className="amount">{mxn(charge?.amount ?? 0.01)}</p>
 
-      {charge && !paid && !expired && (
+      {charge && !paid && !expired && charge.method === "push" && (
+        <p className="clock">Autoriza la solicitud de pago en la app de tu banco.</p>
+      )}
+
+      {charge && !paid && !expired && charge.method === "qr" && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- imagen generada en el servidor */}
           <img className="qr" src={charge.qrImage} alt={`Código QR CoDi del pedido ${charge.number}`} width={320} height={320} />
@@ -87,7 +93,7 @@ export function ChargePanel({ enabled }: { enabled: boolean }) {
         {charge && !paid && (
           <p className="line wait">
             {expired
-              ? "El QR venció. Si ya pagaste, la confirmación todavía puede llegar."
+              ? "El cobro venció. Si ya pagaste, la confirmación todavía puede llegar."
               : `WooCommerce: ${statusOf(state?.wooStatus ?? "on-hold")[1].toLowerCase()}`}
           </p>
         )}
@@ -116,8 +122,33 @@ export function ChargePanel({ enabled }: { enabled: boolean }) {
       )}
 
       {(!charge || paid || expired) && (
-        <button type="button" className="action" onClick={create} disabled={!enabled || creating}>
-          {creating ? "Creando el pedido…" : charge ? "Hacer otra compra" : "Generar QR de cobro"}
+        <fieldset className="method">
+          <legend>Forma de pago</legend>
+          <label>
+            <input type="radio" name="method" checked={method === "qr"} onChange={() => setMethod("qr")} /> Pago CoDi QR
+          </label>
+          <label>
+            <input type="radio" name="method" checked={method === "push"} onChange={() => setMethod("push")} /> Pago CoDi Push
+          </label>
+          {method === "push" && (
+            <label className="phone">
+              Celular (10 dígitos)
+              <input
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              />
+            </label>
+          )}
+        </fieldset>
+      )}
+
+      {(!charge || paid || expired) && (
+        <button type="button" className="action" onClick={create} disabled={!enabled || creating || (method === "push" && phone.length !== 10)}>
+          {creating ? "Creando el pedido…" : method === "push" ? "Pagar con CoDi Push" : "Pagar con CoDi QR"}
         </button>
       )}
 

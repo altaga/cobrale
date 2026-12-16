@@ -19,7 +19,7 @@ export type StoreReport = {
   earlier: { amount: number; status: string; transactionId: string; paidAt: number }[];
 };
 
-export type NewCharge = { ticket: string; number: string; amount: number; expiresAt: number; qrImage: string };
+export type NewCharge = { ticket: string; number: string; amount: number; expiresAt: number; method: "qr" | "push"; qrImage: string };
 
 export type OrderState = { paid: boolean; wooStatus: string; transactionId: string; paidAt: number };
 

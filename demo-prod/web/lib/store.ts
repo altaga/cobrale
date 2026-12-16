@@ -31,11 +31,11 @@ function config() {
   return { origin: url.origin, secret };
 }
 
-async function call(method: "GET" | "POST", route: `/codi-prueba/v1/${string}`): Promise<unknown> {
+async function call(method: "GET" | "POST", route: `/codi-prueba/v1/${string}`, body = ""): Promise<unknown> {
   const { origin, secret } = config();
   const ts = Math.floor(Date.now() / 1000).toString();
   const nonce = randomBytes(16).toString("hex");
-  const bodyHash = createHash("sha256").update("").digest("hex");
+  const bodyHash = createHash("sha256").update(body).digest("hex");
   const signature = createHmac("sha256", secret)
     .update([ts, nonce, method, route, bodyHash].join("\n"))
     .digest("hex");
@@ -47,8 +47,10 @@ async function call(method: "GET" | "POST", route: `/codi-prueba/v1/${string}`):
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(25_000),
+      body: body || undefined,
       headers: {
         Accept: "application/json",
+        ...(body ? { "Content-Type": "application/json" } : {}),
         "User-Agent": "codi-woo-prueba",
         "X-Codi-Ts": ts,
         "X-Codi-Nonce": nonce,
@@ -122,17 +124,19 @@ export function orderFromTicket(ticket: unknown): number | null {
   return expected.length === given.length && timingSafeEqual(expected, given) ? id : null;
 }
 
-export async function createOrder(): Promise<NewCharge> {
-  const raw = obj(await call("POST", "/codi-prueba/v1/pedidos"));
+export async function createOrder(method: "qr" | "push", phone: string): Promise<NewCharge> {
+  const body = JSON.stringify(method === "push" ? { method, phone } : { method });
+  const raw = obj(await call("POST", "/codi-prueba/v1/pedidos", body));
   const id = num(raw.id);
   const qr = text(raw.qrString, 2000);
-  if (!id || !qr) throw new StoreError(502);
+  if (!id || raw.method !== method || (method === "qr" && !qr)) throw new StoreError(502);
   return {
     ticket: ticketFor(id),
     number: text(raw.number, 20),
     amount: num(raw.amount),
     expiresAt: num(raw.expiresAt),
-    qrImage: await QRCode.toDataURL(qr, { width: 640, margin: 2, errorCorrectionLevel: "M" }),
+    method,
+    qrImage: method === "qr" ? await QRCode.toDataURL(qr, { width: 640, margin: 2, errorCorrectionLevel: "M" }) : "",
   };
 }
 

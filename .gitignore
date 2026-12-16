@@ -22,3 +22,6 @@ Thumbs.db
 
 # Lambda packaging
 lambdas/**/*.zip
+
+# Videos fuente para capturas y GIF: no se suben
+video/

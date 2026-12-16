@@ -34,7 +34,7 @@ def bundle() -> str:
     (out / "init.sh").write_bytes((HERE.parent / "init.sh").read_bytes().replace(b"\r\n", b"\n"))
     shutil.copytree(HERE.parent / "mu-plugins", out / "mu-plugins")
     (out / "dist").mkdir()
-    shutil.copy(HERE.parents[1] / "plugin" / "dist" / "codi-gateway-woo-1.3.0.zip", out / "dist")
+    shutil.copy(HERE.parents[1] / "plugin" / "dist" / "codi-gateway-woo-1.4.0.zip", out / "dist")
     return str(out)
 
 

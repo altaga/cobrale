@@ -20,7 +20,7 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | `ops/iam/` | IAM policies for the CDK deployer and the CloudFormation execution role |
 | `ops/deploy-live.ps1`, `deploy-live.py` | Update the already deployed stack keeping its fixed names |
 | `local/` | Docker backend and WordPress with DynamoDB Local (`docker-compose.yml`, `gateway/`, `.env.example`) |
-| `demo-prod/` | Public demo (Next.js on Vercel) and its test store (`aws/`, `docker-compose.yml`, `mu-plugins/`) |
+| `demo-prod/` | Public demo (Next.js on AWS Lambda behind API Gateway, `CodiWpDemoStack`) and its test store (`aws/`, `docker-compose.yml`, `mu-plugins/`) |
 | `tests/` | 60 tests: unit, integration (DynamoDB Local) and the plugin contract |
 | `docs/img/` | Screenshots and logo. All documentation is in `README.md` |
 
@@ -93,7 +93,7 @@ Source of truth when this file and the code disagree: the handlers in `lambdas/`
 | Reconciliation with Pey | verified (automated tests) | `tests/test_wp_reconcile.py` |
 | Plugin contract (2026 WooCommerce) | verified (automated tests) | `tests/test_wp_plugin_2026.py` |
 | Three real MXN 0.01 payments moving orders to paid | verified in production, 5 Dec 2026 | `README.md`, `docs/img/` |
-| Live demo | hosted | https://codi-woo-prueba.vercel.app |
+| Live demo | hosted | https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/ |
 
 ---
 
@@ -133,7 +133,7 @@ Hackatón México 2026 (pey.build), WordPress bounty. The evidence of production
 
 ## 11. Quick verification checklist
 
-1. `GET https://codi-woo-prueba.vercel.app/` returns 200.
+1. `GET https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/` returns 200.
 2. From the root, the unit tests pass without services.
 3. `git ls-files` contains no `.env`, `cdk.out/` or keys.
 4. `plugin/codi-gateway-woo/codi-gateway-woo.php` shows the plugin version.

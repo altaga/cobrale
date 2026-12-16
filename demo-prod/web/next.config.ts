@@ -2,6 +2,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   outputFileTracingIncludes: { "/": ["./public/*.zip", "./public/capturas/*.png"] },
   turbopack: { root: path.resolve(__dirname) },

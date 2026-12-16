@@ -8,7 +8,7 @@
 
 ## 🔗 Fast links
 
-- **DEMO EN VIVO:** [codi-woo-prueba.vercel.app](https://codi-woo-prueba.vercel.app)
+- **DEMO EN VIVO:** [2y6vg77lma.execute-api.us-east-1.amazonaws.com](https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/)
 - **PRUEBAS EN PRODUCCIÓN:** [salta a la evidencia](#probado-en-producción)
 - **EN ESTE README:** [Instalación](#instalación) · [El plugin](#el-plugin-140) · [API](#api) · [Arquitectura](#cómo-está-hecho) · [Pruebas](#pruebas) · [Evidencia de AWS](#evidencia-de-aws)
 - **CÓDIGO:** [`plugin/codi-gateway-woo/`](./plugin/codi-gateway-woo/) · [`infra/`](./infra/) · [`lambdas/`](./lambdas/) · [`demo-prod/web/`](./demo-prod/web/) · [`tests/`](./tests/)
@@ -285,7 +285,7 @@ La prueba fue directa al backend, sin pasar por una tienda WooCommerce.
 
 ### La demo y su tienda de prueba
 
-La página (`demo-prod/web`) habla con una tienda WooCommerce de prueba alojada en AWS (EC2 y CloudFront, pila `codi-gateway-woo-store` en `demo-prod/aws/`) mediante una API firmada que solo existe en la demo (`demo-prod/mu-plugins/`) y no es parte del entregable.
+La página (`demo-prod/web`, una Lambda de contenedor detrás de un API Gateway HTTP, stack `CodiWpDemoStack`) ofrece Pago CoDi QR y Pago CoDi Push y habla con una tienda WooCommerce de prueba alojada en AWS (EC2 y CloudFront, pila `codi-gateway-woo-store` en `demo-prod/aws/`) mediante una API firmada que solo existe en la demo (`demo-prod/mu-plugins/`) y no es parte del entregable.
 
 ## Qué contiene el repositorio
 
@@ -300,7 +300,7 @@ Todo está en carpetas; aparte de este README y de [AGENTS.md](./AGENTS.md) no h
 ├── lambdas/     shared/ (código común) · whoami · create_charge · get_status · webhook_pey
 ├── ops/         keys.py (llaves de comercio) · iam/ (políticas) · deploy-live (actualiza el stack vivo)
 ├── local/       backend y WordPress en Docker, con DynamoDB Local y .env.example
-├── demo-prod/   demo pública (Next.js en Vercel) y su tienda de prueba
+├── demo-prod/   demo pública (Next.js en Lambda, stack `CodiWpDemoStack`) y su tienda de prueba
 └── tests/       60 pruebas unitarias, de integración y del contrato del plugin
 ```
 

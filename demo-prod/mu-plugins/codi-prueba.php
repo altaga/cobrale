@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Puente de prueba (CoDi Gateway)
- * Description: API firmada que usa la página de prueba (Vercel, del lado del servidor) para crear pedidos y leer su estado a través del módulo. No forma parte del entregable.
+ * Description: API firmada que usa la página de prueba (del lado del servidor) para crear pedidos y leer su estado a través del módulo. No forma parte del entregable.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -152,7 +152,13 @@ function codi_prueba_recientes( int $seconds ): int {
 }
 
 /** Crea un pedido real y lo cobra con process_payment() del módulo, igual que el checkout. */
-function codi_prueba_crear() {
+function codi_prueba_crear( WP_REST_Request $request ) {
+	$input  = (array) $request->get_json_params();
+	$method = 'push' === ( $input['method'] ?? '' ) ? 'push' : 'qr';
+	$phone  = 'push' === $method ? (string) preg_replace( '/\D/', '', (string) ( $input['phone'] ?? '' ) ) : '';
+	if ( 'push' === $method && ! preg_match( '/^[0-9]{10}$/', $phone ) ) {
+		return codi_prueba_fail( 400 );
+	}
 	$gateway = codi_prueba_gateway();
 	$post    = get_page_by_path( 'prueba-codi', OBJECT, 'product' );
 	$product = $post ? wc_get_product( $post->ID ) : null;
@@ -170,11 +176,15 @@ function codi_prueba_crear() {
 	$order->calculate_totals();
 	$order->save();
 
+	// Los mismos campos que envía el checkout; el celular no se guarda en el pedido.
+	$_POST['codi_woo_method'] = $method;
+	$_POST['codi_woo_phone']  = $phone;
 	$result = $gateway->process_payment( $order->get_id() );
+	unset( $_POST['codi_woo_method'], $_POST['codi_woo_phone'] );
 	wc_clear_notices();
 	$order = wc_get_order( $order->get_id() );
 	$qr    = (string) $order->get_meta( '_codi_woo_qr_string' );
-	if ( 'success' !== ( $result['result'] ?? '' ) || '' === $qr ) {
+	if ( 'success' !== ( $result['result'] ?? '' ) || $method !== (string) $order->get_meta( '_codi_woo_method' ) || ( 'qr' === $method && '' === $qr ) ) {
 		$order->update_status( 'failed' );
 		return codi_prueba_fail( 502 );
 	}
@@ -183,6 +193,7 @@ function codi_prueba_crear() {
 		'id'        => $order->get_id(),
 		'number'    => '#' . $order->get_order_number(),
 		'amount'    => (float) $order->get_total(),
+		'method'    => $method,
 		'qrString'  => $qr,
 		'expiresAt' => time() + 600, // vigencia del QR que fija el backend
 	], 201 );

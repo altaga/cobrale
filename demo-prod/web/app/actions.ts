@@ -9,9 +9,12 @@ import type { NewCharge, OrderState, Result } from "@/lib/types";
  * internos nunca llegan al navegador.
  */
 
-export async function startCharge(): Promise<Result<NewCharge>> {
+export async function startCharge(method: unknown, phone: unknown): Promise<Result<NewCharge>> {
+  const kind = method === "push" ? "push" : "qr";
+  const mobile = kind === "push" && typeof phone === "string" ? phone : "";
+  if (kind === "push" && !/^\d{10}$/.test(mobile)) return { ok: false, message: "Escribe tu celular a 10 dígitos." };
   try {
-    return { ok: true, data: await createOrder() };
+    return { ok: true, data: await createOrder(kind, mobile) };
   } catch (error) {
     const status = error instanceof StoreError ? error.status : 500;
     console.error("startCharge", status);
