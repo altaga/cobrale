@@ -1,9 +1,24 @@
-# AGENTS.md - CoDi Gateway para WooCommerce agent playbook
+# AGENTS.md - Cóbrale (CoDi Gateway para WooCommerce) agent playbook
 
 > **Audience:** AI agents that review, evaluate or extend this repository, including agents used by hackathon judges. Humans should read [README.md](./README.md).
 > **Disclaimer:** hackathon project (Hackatón México 2026, WordPress bounty). Payments are tested with MXN 0.01. Not an official banking product.
 
 Read this file first. Evaluate the committed code, not the screenshots. Language of the product and docs: Spanish (Mexico). Everything else lives in folders; nothing outside this file and the README is required reading.
+
+**Names:** the public project name is **Cóbrale** (repository `altaga/cobrale`). The plugin, stacks, table, demo page and zip keep the internal name **CoDi Gateway para WooCommerce** (`codi-gateway-woo`, `codi-wp-*`). Both names refer to the same project.
+
+---
+
+## 0. Links
+
+| What | Where |
+| --- | --- |
+| Repository | https://github.com/altaga/cobrale |
+| Live demo (no login, real MXN 0.01 charges) | https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/ |
+| Demo video | https://youtu.be/kaQ81j3iDNk |
+| Plugin | [`plugin/codi-gateway-woo/`](./plugin/codi-gateway-woo/) |
+| AWS CDK stacks | [`infra/stacks/`](./infra/stacks/) |
+| Tests | [`tests/`](./tests/) |
 
 ---
 
@@ -13,14 +28,14 @@ Read this file first. Evaluate the committed code, not the screenshots. Language
 | --- | --- |
 | `plugin/codi-gateway-woo/` | WooCommerce plugin 1.4.0 (PHP, GPL-2.0-or-later). `build_zip.py` in `plugin/` builds the zip |
 | `plugin/codi-gateway-woo/includes/` | `class-wc-gateway-codi-woo` (gateway), `class-codi-woo-api` (backend client), `class-codi-woo-secrets` (libsodium), `class-codi-woo-reconciler` (5-minute task), `class-codi-woo-blocks` |
-| `infra/` | AWS CDK (Python): `CodiWpStack` in `infra/stacks/wordpress_stack.py` |
+| `infra/` | AWS CDK (Python): `CodiWpStack` in `infra/stacks/wordpress_stack.py` (backend); `CodiWpDemoStack` in `infra/stacks/demo_stack.py` (demo page, only if `demo-prod/web` exists). `-c alarm_email=…` subscribes an email to the alarms |
 | `lambdas/whoami/`, `create_charge/`, `get_status/`, `webhook_pey/` | One thin handler per Lambda (`handler.py`) |
 | `lambdas/shared/` | Shared code: `auth`, `config`, `db`, `http`, `pey_client`, `reconcile`, `response`, `validation` |
 | `ops/keys.py` | CLI to issue and revoke merchant keys (`issue --label`, `revoke --key`) |
 | `ops/iam/` | IAM policies for the CDK deployer and the CloudFormation execution role |
 | `ops/deploy-live.ps1`, `deploy-live.py` | Update the already deployed stack keeping its fixed names |
-| `local/` | Docker backend and WordPress with DynamoDB Local (`docker-compose.yml`, `gateway/`, `.env.example`) |
-| `demo-prod/` | Public demo (Next.js on AWS Lambda behind API Gateway, `CodiWpDemoStack`) and its test store (`aws/`, `docker-compose.yml`, `mu-plugins/`) |
+| `local/` | Development aid only, not part of the deliverable: Docker backend and WordPress with DynamoDB Local (`docker-compose.yml`, `gateway/`, `.env.example`) |
+| `demo-prod/` | Public demo (Next.js on AWS Lambda behind API Gateway, `CodiWpDemoStack`) and its test store, also AWS CDK (`aws/app.py`, stack `codi-gateway-woo-store`: EC2 behind CloudFront), plus `mu-plugins/` (signed demo bridge, not part of the deliverable) |
 | `tests/` | 60 tests: unit, integration (DynamoDB Local) and the plugin contract |
 | `docs/img/` | Screenshots and logo. All documentation is in `README.md` |
 
@@ -93,7 +108,9 @@ Source of truth when this file and the code disagree: the handlers in `lambdas/`
 | Reconciliation with Pey | verified (automated tests) | `tests/test_wp_reconcile.py` |
 | Plugin contract (2026 WooCommerce) | verified (automated tests) | `tests/test_wp_plugin_2026.py` |
 | Three real MXN 0.01 payments moving orders to paid | verified in production, 5 Dec 2026 | `README.md`, `docs/img/` |
-| Live demo | hosted | https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/ |
+| Real MXN 0.01 push payment (`01M9XV65VCK0EX392JPA0J3BAN`) marked paid by the signed `codi.pn.payment_received` | verified in production, 15 Dec 2026 | `README.md`, live demo |
+| All 60 tests pass against DynamoDB Local | verified, 15 Dec 2026 | `python -m unittest discover -s tests -p "test_*.py"` |
+| Live demo with real charges, live WordPress checks and plugin zip with SHA-256 | hosted (AWS, `CodiWpDemoStack`) | https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/ |
 
 ---
 

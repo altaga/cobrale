@@ -2,27 +2,29 @@
 
 <p align="center"><img src="./docs/img/logo.svg" width="96" alt="Cóbrale"></p>
 
-<h3 align="center">Tu cliente elige <i>Pago con CoDi (QR)</i> en el checkout, paga con la app de su banco<br>y el pedido de WooCommerce pasa solo de <i>En espera</i> a <i>Pagado</i>.</h3>
+<h3 align="center">Tu cliente elige <i>Pago con CoDi</i> en el checkout, paga con la app de su banco<br>y el pedido de WooCommerce pasa solo de <i>En espera</i> a <i>Pagado</i>.</h3>
 
-<p align="center"><sub>Hackatón México 2026 · Bounty WordPress &nbsp;·&nbsp; Humanos: este README &nbsp;·&nbsp; Agentes de IA: <a href="./AGENTS.md">AGENTS.md</a></sub></p>
+<p align="center"><sub>Hackatón México 2026 · Bounty WordPress · API de Pey · AWS CDK &nbsp;·&nbsp; Humanos: este README &nbsp;·&nbsp; Agentes de IA: <a href="./AGENTS.md">AGENTS.md</a></sub></p>
 
 ## 🔗 Fast links
 
-- **DEMO EN VIVO:** [2y6vg77lma.execute-api.us-east-1.amazonaws.com](https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/)
-- **PRUEBAS EN PRODUCCIÓN:** [salta a la evidencia](#probado-en-producción)
-- **EN ESTE README:** [Instalación](#instalación) · [El plugin](#el-plugin-140) · [API](#api) · [Arquitectura](#cómo-está-hecho) · [Pruebas](#pruebas) · [Evidencia de AWS](#evidencia-de-aws)
-- **CÓDIGO:** [`plugin/codi-gateway-woo/`](./plugin/codi-gateway-woo/) · [`infra/`](./infra/) · [`lambdas/`](./lambdas/) · [`demo-prod/web/`](./demo-prod/web/) · [`tests/`](./tests/)
-- **PARA AGENTES:** [AGENTS.md](./AGENTS.md)
+- **VIDEO DEMO:** [youtu.be/kaQ81j3iDNk](https://youtu.be/kaQ81j3iDNk)
+- **DEMO EN VIVO (sin login):** [2y6vg77lma.execute-api.us-east-1.amazonaws.com](https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/)
+- **CÓMO CUMPLE LOS REQUISITOS:** [ir a la tabla](#cómo-cumple-los-requisitos)
+- **PAGOS REALES:** [evidencia en producción](#probado-en-producción)
+- **INSTALACIÓN CON UN COMANDO:** [AWS CDK](#se-instala-con-un-comando-aws-cdk)
+- **CÓDIGO:** [`plugin/codi-gateway-woo/`](./plugin/codi-gateway-woo/) · [`infra/stacks/`](./infra/stacks/) · [`lambdas/`](./lambdas/) · [`tests/`](./tests/)
+- **PARA AGENTES DE IA:** [AGENTS.md](./AGENTS.md)
 
-Cada enlace de la demo abre una aplicación real desplegada contra el API real de Pey, no una maqueta.
+En el código, el plugin y la demo el proyecto aparece con su nombre interno, **CoDi Gateway para WooCommerce** (`codi-gateway-woo`).
 
-## En 30 segundos
+## Qué se hizo
 
-Aceptar CoDi en WooCommerce suele significar conciliar a mano: ¿qué transferencia corresponde a cuál pedido? Este proyecto lo resuelve con un plugin para el checkout y un backend en la cuenta de AWS del comercio. El cliente paga, Pey avisa con una firma y el pedido se confirma solo.
+Aceptar CoDi en una tienda WooCommerce obliga a conciliar a mano qué transferencia corresponde a qué pedido. **Cóbrale elimina esa revisión:** el cliente elige *Pago con CoDi* en el checkout, paga desde la app de su banco y el pedido se marca como pagado solo.
 
 ```mermaid
 flowchart LR
-  A(["🛒 El cliente elige<br/>Pago con CoDi"]) --> B["💳 QR de CoDi<br/><i>API de Pey</i>"]
+  A(["🛒 El cliente elige<br/>Pago con CoDi"]) --> B["💳 CoDi QR o Push<br/><i>API de Pey</i>"]
   B --> C["📱 Paga desde<br/>su banco"]
   C --> D["🔔 Pey avisa<br/><i>webhook firmado</i>"]
   D --> E["🧠 El backend valida<br/><i>firma y monto exacto</i>"]
@@ -37,272 +39,270 @@ flowchart LR
   linkStyle default stroke:#7f54b3,stroke-width:2px
 ```
 
-El pedido pasa a pagado solo cuando el backend confirma el cobro con Pey, por el monto exacto; el plugin nunca conoce la llave de Pey.
+Se construyeron tres piezas: un **plugin de WordPress** que agrega CoDi al checkout, un **backend serverless en AWS** que habla con Pey, y una **demo pública** con una tienda real que cobra de verdad. Todo el backend se instala con **AWS CDK**, con un solo comando.
+
+## Cómo cumple los requisitos
+
+Cada requisito del hackatón y del bounty, la forma en que Cóbrale lo cumple y dónde comprobarlo:
+
+| Requisito | Cómo lo cumple Cóbrale | Evidencia |
+| --- | --- | --- |
+| **Integración real con el API de Pey** | Crea cobros CoDi por QR (`POST /codi/qr`) y por Push al celular (`POST /codi/pn`) | [`lambdas/shared/pey_client.py`](./lambdas/shared/pey_client.py) |
+| **Reaccionar al resultado del pago** | Recibe los webhooks `payment_received`, verifica su firma y el pedido pasa a *Pagado* | [`lambdas/webhook_pey/handler.py`](./lambdas/webhook_pey/handler.py) |
+| **Ambiente productivo, dinero real** | Seis cobros pagados con una app bancaria, por QR y por Push | [Probado en producción](#probado-en-producción) |
+| **Plugin de WordPress** (bounty) | Pasarela de WooCommerce 1.4.0 con checkout por bloques, checkout clásico y HPOS | [`plugin/codi-gateway-woo/`](./plugin/codi-gateway-woo/) |
+| **Fácil de instalar** | Un zip para WordPress y un comando de AWS CDK para el backend | [Se instala con un comando](#se-instala-con-un-comando-aws-cdk) |
+| **Demo pública** | Tienda WooCommerce real con el plugin instalado, que cobra $0.01 MXN | [Demo en vivo](https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/) |
+
+Las secciones siguientes muestran la prueba de cada fila, con capturas reales.
 
 ## Probado en producción
 
-Funciona hoy en una tienda WooCommerce real, con el backend real en AWS y el API real de Pey. Se hicieron **tres cobros reales** de $0.01 MXN con una app bancaria y los tres pasaron a *Pagado*. También se probó **CoDi Push** contra el backend desplegado: la solicitud llegó a la app del banco, se autorizó el 15 dic 2026 y el aviso firmado de Pey dejó el cobro en `paid`.
+Funciona hoy en una tienda WooCommerce real, con el backend real en AWS y el API real de Pey. Todos los cobros son de $0.01 MXN, reales, pagados con una app bancaria.
 
-| Cobro | Transacción de Pey | Fecha |
-| --- | --- | --- |
-| $0.01 MXN (CoDi Push, directo al backend) | `01M9XV65VCK0EX392JPA0J3BAN` | 15 dic 2026 |
-| $0.01 MXN | `01M92PZ66DHJRFA59RBTNSW1JB` | 5 dic 2026 |
-| $0.01 MXN | `01M92D60S7BQED13VCP9YC6D2K` | 5 dic 2026 |
-| $0.01 MXN | `01M92CP5QT71A9C4VB94YEMJQF` | 5 dic 2026 |
+| Cobro | Forma de pago | Transacción de Pey | Fecha |
+| --- | --- | --- | --- |
+| Pedido de WooCommerce | QR | `01M92PZ66DHJRFA59RBTNSW1JB` | 5 dic 2026 |
+| Pedido de WooCommerce | QR | `01M92D60S7BQED13VCP9YC6D2K` | 5 dic 2026 |
+| Pedido de WooCommerce | QR | `01M92CP5QT71A9C4VB94YEMJQF` | 5 dic 2026 |
+| Directo al backend | Push (autorizado en la app del banco) | `01M9XV65VCK0EX392JPA0J3BAN` | 15 dic 2026 |
 
-**Compruébalo en 2 minutos:** abre la demo, pulsa *Generar QR de cobro*, escanea el QR y paga un centavo. La página crea un pedido en la tienda y lo ves pasar a *Pagado*. El cargo es real y no se devuelve.
+Los pedidos pasaron de *En espera* a **Pagado** sin que nadie tocara WordPress. **Compruébalo en 2 minutos:** abre la [demo](https://2y6vg77lma.execute-api.us-east-1.amazonaws.com/), elige *Pago CoDi QR*, pulsa *Pagar con CoDi QR*, escanea el QR y paga un centavo. El cargo es real y no se devuelve.
 
-![La demo en producción: el módulo instalado, su zip y las comprobaciones en vivo](./docs/img/demo-modulo.png)
+![La demo en producción: el plugin instalado, su zip y la compra de prueba](./docs/img/demo-modulo.png)
 
-*Lo que la tienda responde en vivo: versión de WordPress y WooCommerce, el módulo activo y el zip descargable con su huella SHA-256, la misma del archivo instalado.*
+*La demo pública: la tienda responde en vivo con su versión de WordPress, de WooCommerce y del plugin.*
 
-![Los cobros reales y sus transacciones de Pey](./docs/img/demo-pagos.png)
+### Lo que muestra la demo en vivo
 
-*Los cobros reales hechos en esta tienda, con el número de transacción de Pey de cada uno. Tu banco muestra el mismo cargo.*
+Debajo de la compra de prueba, la página consulta el backend en cada visita. Así se ven hoy los cobros pagados, cada uno con su transacción de Pey:
 
-### Cómo se ve dentro de WordPress
+![Cobros reales pagados, con su transacción de Pey](./docs/img/demo-pagos-en-vivo.png)
+
+*Captura del 15 dic 2026: seis cobros reales, por QR y por Push.*
+
+La página también le pregunta a WordPress, en cada visita, si el plugin está instalado y configurado como debe:
+
+![Comprobaciones en vivo contra la tienda WordPress](./docs/img/demo-comprobaciones.png)
+
+*El plugin activo, registrado como pasarela, compatible con bloques y HPOS, con su tarea programada y la llave del comercio cifrada.*
+
+### Así se ve dentro de WordPress
+
+Capturas de la misma instalación que atiende la demo: el plugin instalado desde el zip, su pantalla de ajustes y el método de pago en el checkout.
 
 | Plugin instalado | Ajustes de pago | Checkout |
 | --- | --- | --- |
 | ![Plugins](./docs/img/plugins.png) | ![Ajustes](./docs/img/ajustes.png) | ![Checkout](./docs/img/checkout.png) |
 
-La URL del backend sale difuminada a propósito en la captura.
+La URL del backend sale difuminada a propósito en la captura de ajustes.
 
 ### Las pruebas por dentro
 
 Capturas reales del 6 dic 2026, con el ID de cuenta y las URLs tapados. Cada una responde una pregunta distinta.
 
-**¿Está en AWS?** Los stacks de CloudFormation, `codi-gateway-woo` entre ellos, están en `UPDATE_COMPLETE`:
+**¿Está desplegado en AWS?** El stack `codi-gateway-woo`, creado por AWS CDK, está en `UPDATE_COMPLETE` en CloudFormation:
 
 ![CloudFormation](./docs/img/aws-cloudformation.png)
 
-**¿Es código real?** Las 4 funciones Lambda de este proyecto, en Python 3.12:
+**¿Es código real?** Las 4 funciones Lambda del proyecto, en Python 3.12:
 
 ![Lambda](./docs/img/aws-lambda.png)
 
-**¿Guarda los pagos?** La tabla de cobros: los tres cobros pagados llevan su transacción de Pey, y hay una fila `WEBHOOK#` por cada aviso firmado que Pey envió.
-
-![DynamoDB](./docs/img/aws-dynamodb.png)
-
-**¿Hay una API pública?** API Gateway con la API `CodiWpApi`:
+**¿Tiene una API pública?** El API Gateway `CodiWpApi` que atiende al plugin y a Pey:
 
 ![API Gateway](./docs/img/aws-api-gateway.png)
+
+**¿Guarda los pagos?** La tabla de cobros en DynamoDB: los cobros pagados llevan su transacción de Pey, y hay una fila `WEBHOOK#` por cada aviso firmado de Pey:
+
+![DynamoDB](./docs/img/aws-dynamodb.png)
 
 **¿Se movió dinero de verdad?** Las mismas transacciones aparecen en el panel de Pey:
 
 ![Transacciones en el panel de Pey](./docs/img/pey-transacciones.png)
 
-En el panel se ven las transacciones de este proyecto (`01M92PZ66DHJRFA59RBTNSW1JB`, `01M92D60S7BQED13VCP9YC6D2K` y `01M92CP5QT71A9C4VB94YEMJQF`); lo que no pertenece a él está tapado. Del otro lado, la app del banco de quien pagó muestra el mismo cargo:
+En el panel se ven las transacciones de este proyecto; lo demás está tapado. Del otro lado, la app del banco de quien pagó muestra el mismo cargo:
 
 <p align="center"><img src="./docs/img/banco.png" alt="El cargo de $0.01 en la app del banco" width="260"></p>
 <p align="center"><sub>La app bancaria con el cobro CoDi de $0.01 MXN.</sub></p>
 
-## El plugin (1.4.0)
+## Se instala con un comando: AWS CDK
 
-Una pasarela de WooCommerce con **Checkout con bloques**, checkout clásico y HPOS, en español (México) y solo MXN. Guarda la llave de comercio **cifrada** con libsodium y nunca la devuelve al navegador. El QR se dibuja con una librería local, sin scripts inline, compatible con una CSP estricta.
+Cóbrale usa **AWS CDK** para que cualquier comercio instale el backend sin configurar nada a mano. Toda la infraestructura está escrita como código en Python, y un solo comando la crea completa en la cuenta de AWS del comercio:
 
-El pedido pasa a pagado cuando el backend confirma el cobro: por la consulta de la página o por una tarea cada 5 minutos que revisa los pedidos en espera de las últimas 24 horas. Si el webhook no llega, el backend consulta a Pey las transacciones del QR, a lo más una vez cada 15 s, y solo acepta un pago `PAID` por el monto exacto. Con el ajuste «CoDi push» activo, el cliente elige **Pago CoDi QR** o **Pago CoDi Push**: con Push escribe su celular y autoriza la solicitud en su banca. El celular solo viaja a Pey; no se guarda en el pedido ni en el backend. Quien administra la tienda puede pulsar «Conciliar pago CoDi con el backend» en la pantalla del pedido, y el pedido solo se marca pagado si el monto confirmado es exactamente su total. Para integraciones expone tres ganchos: `codi_woo_charge_created`, `codi_woo_paid` y `codi_woo_concept`.
+```mermaid
+flowchart LR
+  CMD(["💻 cdk deploy CodiWpStack"]) --> CF["☁️ AWS CloudFormation"]
+  CF --> S1["CodiWpStack<br/><i>el backend</i>"]
+  S1 --> R1["API Gateway REST<br/>con límite de tráfico"]
+  S1 --> R2["4 Lambdas<br/>Python 3.12"]
+  S1 --> R3["DynamoDB<br/>con PITR"]
+  S1 --> R4["2 secretos<br/>Secrets Manager"]
+  S1 --> R5["4 alarmas CloudWatch<br/>+ aviso SNS"]
+  S1 --> R6["Roles IAM<br/>mínimo privilegio"]
+
+  classDef cmd fill:#7f54b3,stroke:#3c1f66,stroke-width:2px,color:#ffffff,font-weight:bold
+  classDef stack fill:#2a1747,stroke:#b79adf,stroke-width:2px,color:#ffffff
+  classDef res fill:#f1eaf8,stroke:#7f54b3,stroke-width:1px,color:#2a1747
+  class CMD cmd
+  class S1 stack
+  class CF,R1,R2,R3,R4,R5,R6 res
+```
+
+No hay servidores que mantener, ni recursos creados en la consola, ni pasos que se puedan olvidar. Además, el backend avisa por correo si algo falla: con `-c alarm_email=…` las alarmas de CloudWatch llegan al comercio.
+
+La demo pública también está hecha con AWS CDK, así que todo lo que se ve funcionando sale del código del repositorio:
+
+| Stack | Archivo | Qué crea |
+| --- | --- | --- |
+| `CodiWpStack` | [`wordpress_stack.py`](./infra/stacks/wordpress_stack.py) | El backend que usa el plugin |
+| `CodiWpDemoStack` | [`demo_stack.py`](./infra/stacks/demo_stack.py) | La página de la demo: Next.js en una Lambda de contenedor detrás de un API Gateway HTTP |
+| `codi-gateway-woo-store` | [`demo-prod/aws/app.py`](./demo-prod/aws/app.py) | La tienda WooCommerce de prueba: EC2 detrás de CloudFront |
+
+Como cada comercio lo despliega en su propia cuenta, el dinero, las llaves y los datos nunca pasan por un tercero.
+
+### De cero a cobrar
+
+El comercio necesita cinco pasos: tres en AWS y Pey, y dos en su WordPress.
+
+```mermaid
+flowchart LR
+  P1["1️⃣ cdk deploy<br/><i>crea el backend</i>"] --> P2["2️⃣ Guarda su llave de Pey<br/><i>Secrets Manager</i>"]
+  P2 --> P3["3️⃣ Registra el webhook<br/><i>en Pey</i>"]
+  P3 --> P4["4️⃣ Sube el zip<br/><i>a WordPress</i>"]
+  P4 --> P5(["5️⃣ Pega URL y llave<br/>y cobra"])
+
+  classDef step fill:#f1eaf8,stroke:#7f54b3,stroke-width:2px,color:#2a1747
+  classDef done fill:#2a1747,stroke:#b79adf,stroke-width:3px,color:#ffffff,font-weight:bold
+  class P1,P2,P3,P4 step
+  class P5 done
+```
+
+1. **Despliega el backend** con `cdk deploy CodiWpStack` desde `infra/`. Al terminar entrega la URL del API y la del webhook.
+2. **Guarda su llave de Pey** y el secreto del webhook en AWS Secrets Manager.
+3. **Registra en Pey** la URL del webhook para los eventos de pago recibido.
+4. **Instala el plugin:** en WordPress, *Plugins → Añadir nuevo → Subir plugin* con `codi-gateway-woo-1.4.0.zip`.
+5. **Conecta:** emite su llave de comercio con `python ops/keys.py issue` y pégala, junto con la URL del backend, en *WooCommerce → Ajustes → Pagos → CoDi Gateway*. Al guardar, el plugin verifica la conexión.
+
+El zip del plugin se descarga desde la demo, con su huella SHA-256, que coincide con la del archivo instalado en la tienda que cobra ahí:
+
+![El zip del plugin descargable desde la demo, con su SHA-256 y la lista de archivos](./docs/img/demo-entregable.png)
+
+*28 KB. Requiere WordPress 6.5+, WooCommerce 8.5+ y PHP 8.1+.*
 
 ## Cómo está hecho
 
-Un backend serverless en la cuenta de AWS de cada comercio: API Gateway REST, cuatro funciones Lambda en Python 3.12, una tabla DynamoDB y dos secretos en Secrets Manager, definidos con AWS CDK. El plugin solo conoce la URL del backend y la llave de comercio.
+El plugin solo conoce la URL del backend y la llave del comercio; nunca ve la llave de Pey. El backend es quien habla con Pey y quien decide si un cobro está pagado.
+
+```mermaid
+flowchart LR
+  Checkout["Checkout de WooCommerce<br/>(bloques o clásico)"] --> Plugin["Plugin Cóbrale"]
+  Plugin -->|"POST /charges<br/>GET /charges/id"| GW["API Gateway"]
+  GW --> L["4 Lambdas<br/>Python 3.12"]
+  L -->|"crea el cobro"| Pey["API de Pey"]
+  Pey -->|"webhook firmado"| L
+  L --> DDB[(DynamoDB)]
+  SM["Secrets Manager<br/>llave de Pey"] -.-> L
+```
+
+La llave del comercio se guarda en WordPress **cifrada con libsodium**, y en el backend solo como hash. La llave de Pey y el secreto del webhook viven en AWS Secrets Manager.
+
+### Un pago, paso a paso
+
+El diagrama sigue un cobro real de principio a fin, desde el checkout hasta el pedido pagado:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Cliente
+  participant W as WooCommerce + plugin
+  participant B as Backend (AWS)
+  participant P as Pey
+  C->>W: Elige Pago con CoDi y confirma
+  W->>B: POST /charges (pedido y monto)
+  B->>P: Crea el cobro CoDi
+  P-->>C: QR en pantalla o solicitud en su banco
+  C->>P: Paga desde la app del banco
+  P->>B: Aviso firmado: pago recibido
+  B->>B: Valida firma, monto exacto y que sea nuevo
+  W->>B: GET /charges/{id}
+  B-->>W: paid
+  W->>W: El pedido pasa a Pagado
+```
+
+El plugin pregunta el estado desde la página del pedido y, además, una tarea de WordPress revisa cada 5 minutos los pedidos en espera. Si el aviso de Pey no llega, el backend le pregunta a Pey directamente (como máximo una vez cada 15 s) y aplica las mismas validaciones.
+
+### Dos formas de pagar: QR y Push
+
+Con el ajuste *CoDi push* activo, el cliente elige en el checkout cómo pagar, y el backend usa una parte distinta del API de Pey para cada forma:
 
 ```mermaid
 flowchart TB
-  Checkout["Checkout WooCommerce<br/>(Clásico o Blocks)"] --> Plugin["Plugin codi-gateway-woo"]
-  Plugin -->|"POST /charges (Bearer cgwp_)"| API["API Gateway + Lambda"]
-  ThankYou["Confirmación + AJAX"] -->|"consulta (nonce + order_key)"| Plugin
-  Cron["Action Scheduler (5 min)"] -->|revisa pedidos en espera| Plugin
-  API --> Pey["Pey CoDi"]
-  API -.->|"conciliación"| Pey
-  Pey -->|"POST /webhook/pey (Standard Webhooks)"| WH["webhook_pey"]
-  WH --> DDB[(codi-wp-charges)]
-  API --> DDB
+  Start(["El cliente elige en el checkout"]) --> Q{"¿Forma de pago?"}
+  Q -- "Pago CoDi QR" --> QR["POST /codi/qr<br/><i>el QR aparece en el pedido</i>"]
+  Q -- "Pago CoDi Push" --> PN["POST /codi/pn<br/><i>la solicitud llega a su banco</i>"]
+  QR --> W1["Webhook<br/>codi.qr.payment_received"]
+  PN --> W2["Webhook<br/>codi.pn.payment_received"]
+  W1 --> OK(["✅ Pedido pagado"])
+  W2 --> OK
+
+  classDef step fill:#f1eaf8,stroke:#7f54b3,stroke-width:2px,color:#2a1747
+  classDef done fill:#2a1747,stroke:#b79adf,stroke-width:3px,color:#ffffff,font-weight:bold
+  class Q,QR,PN,W1,W2 step
+  class Start,OK done
 ```
 
-Las dos entradas de un pago al pedido son el aviso firmado de Pey y la conciliación del backend; el plugin solo pregunta el estado y nunca decide.
+Con Push, el celular del cliente solo viaja a Pey y nunca se guarda en el pedido ni en el backend. Un cobro usa una sola forma: un aviso de QR nunca paga un cobro por Push, ni al revés.
 
-### Qué posee cada parte
+### El plugin
 
-| Parte | Hace | Nunca hace |
-| --- | --- | --- |
-| **Plugin** | Muestra el método de pago y el QR, y consulta el estado | Guarda la llave de Pey ni decide que un pedido está pagado |
-| **Backend** | Crea cobros, valida la firma, concilia con Pey y confirma el pago | Acepta un aviso sin firma válida ni un monto distinto |
-| **Pey** | Cobra con CoDi y avisa con una firma Standard Webhooks | Toca la tienda directamente |
-| **Comerciante** | Pone su cuenta AWS, su llave de Pey y su llave de comercio | Comparte esas llaves con el plugin |
+Una pasarela de WooCommerce hecha para WordPress de 2026:
 
-### Modelo de datos y estados
+- **Checkout por bloques y clásico**, y compatible con pedidos de alto rendimiento (HPOS).
+- **QR dibujado con una librería local**, sin scripts en línea, compatible con una CSP estricta.
+- **Conciliación manual:** quien administra la tienda puede pulsar *Conciliar pago CoDi con el backend* en un pedido.
+- **Ganchos para integradores:** `codi_woo_charge_created`, `codi_woo_paid` y el filtro `codi_woo_concept`.
 
-| Registro | PK | SK |
-| --- | --- | --- |
-| Cobro | `CHARGE#<chargeId>` | `META` |
-| Claim de pedido (idempotencia, TTL 30 d) | `ORDER#<tenantId>#<orderId>` | `META` |
-| Webhook procesado | `WEBHOOK#<transactionId>` | `META` |
-| Llave de comercio | `KEY#<sha256>` | `META` |
+### Por qué es confiable
 
-GSI: `GSI-NumRef`, `GSI-PeyQrId`.
+Cada falla termina en un rechazo, nunca en un pago inventado:
 
-```
-(sin cobro) --POST /charges--> pending --(webhook de Pey o conciliación)--> paid
-```
-
-Transición condicional (`ConditionExpression`):
-
-- `pending → paid` solo si el monto coincide y el estado sigue en `pending`. El webhook y la conciliación exigen el monto exacto, al centavo.
-
-### Seguridad
-
-| Control | Dónde |
+| Situación | Resultado |
 | --- | --- |
-| Llave de comercio solo como hash; revocación con `revoked` | `shared/auth.py`, `shared/db.py`, `ops/keys.py` |
-| Ownership (BOLA): un cobro de otro comercio responde `404` | `get_status` |
-| Fail-closed: sin secreto de Pey → `503`; firma inválida → `401` | `shared/config.py`, `webhook_pey` |
-| Webhook con Standard Webhooks; deduplicado por `transactionId` | `webhook_pey` |
-| Plugin: AJAX con nonce **y** clave del pedido (`hash_equals`) | `class-wc-gateway-codi-woo.php` |
-| Plugin: llave cifrada, nunca en HTML ni en respuestas | `class-codi-woo-secrets.php` |
-| Plugin: `http://` solo en local con `CODI_WOO_ALLOW_HTTP` | `class-codi-woo-api.php` |
-| Sin CORS en API Gateway (la tienda llama al backend desde PHP) | `infra/stacks/wordpress_stack.py` |
-| Límites: throttling de stage, body de 8 KB | `infra`, `shared/http.py` |
+| El monto pagado no es exactamente el del pedido | El pedido no se marca |
+| El aviso de Pey no trae una firma válida | Se rechaza con `401` |
+| El mismo pago llega dos veces | Se procesa una sola vez |
+| No hay llave de Pey configurada | `503`; no existe un modo simulado |
+| Otro comercio pide un cobro ajeno | `404`, como si no existiera |
 
-## API
-
-| Método | Ruta | Descripción |
-| --- | --- | --- |
-| `GET` | `/whoami` | Verifica la llave de comercio; devuelve `tenantId`, `peyConfigured`, `webhookConfigured`, `version` |
-| `POST` | `/charges` | Crea (o reutiliza) un cobro CoDi. Body: `orderId`, `amount`, `concept`; opcional `method` (`qr` o `push`) y, para push, `phoneNumber` de 10 dígitos |
-| `GET` | `/charges/{chargeId}` | Estado del cobro (`pending` / `paid`) y `transactionId` |
-| `POST` | `/webhook/pey` | Aviso de Pey con firma Standard Webhooks |
-
-Las rutas de comercio exigen `Authorization: Bearer cgwp_…`. Los errores no incluyen detalles internos, y sin llave de Pey la API responde `503`.
-
-## Instalación
-
-Necesitas: una cuenta de AWS con AWS CLI configurado, Python 3.12, Node.js, una llave de API de Pey y una tienda WordPress 6.5+ con WooCommerce y PHP 8.1+.
-
-**1. Despliega el backend** (una sola vez, en tu cuenta de AWS):
-
-```powershell
-cd infra
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-pip install -r ../lambdas/requirements.txt -t ../lambdas/
-cdk bootstrap
-cdk deploy CodiWpStack
-```
-
-Al terminar te da `ApiUrl`, `WebhookUrl` y los nombres de dos secretos. Los vas a usar abajo.
-
-**2. Guarda tu llave de Pey** en AWS (nunca en el código):
-
-```bash
-aws secretsmanager put-secret-value --secret-id <PeyApiKeySecretName> --secret-string "<tu llave de Pey>"
-aws secretsmanager put-secret-value --secret-id <PeyWebhookSecretName> --secret-string "whsec_..."
-```
-
-**3. En Pey, registra el aviso de pago:** pon la `WebhookUrl` de tu despliegue como destino de los eventos `codi.qr.payment_received` y `codi.pn.payment_received` (este segundo solo hace falta si activas CoDi Push). El secreto `whsec_...` que Pey te da para ese destino es el que guardaste en el paso 2.
-
-El webhook es parte de este proyecto y corre en tu cuenta: `POST /webhook/pey`, atendido por [`lambdas/webhook_pey`](./lambdas/webhook_pey/handler.py). No pasa por ningún intermediario.
-
-- Rechaza todo aviso sin una firma Standard Webhooks válida.
-- Registra el aviso como procesado solo después de marcar el cobro; si falla al guardar, Pey puede reintentar.
-- Solo marca como pagado un cobro pendiente cuyo monto coincide con lo pagado.
-
-Para comprobar que quedó publicado y protegido, un aviso sin firma debe responder `401`:
-
-```powershell
-curl.exe -i -X POST "<WebhookUrl>" -d "{}"
-```
-
-**4. Crea tu llave de comercio:**
-
-```powershell
-cd ..   # raíz del proyecto
-$env:CHARGES_TABLE = "codi-wp-charges"
-python ops/keys.py issue --label "Mi tienda"
-```
-
-Se muestra una sola vez. Guárdala.
-
-**5. Instala el plugin:** en WordPress, **Plugins → Añadir nuevo → Subir plugin** y sube `codi-gateway-woo-1.4.0.zip` (genéralo con `python plugin/build_zip.py`). Actívalo, ve a **WooCommerce → Ajustes → Pagos → CoDi Gateway**, pega la `ApiUrl` y tu llave `cgwp_live_…` y guarda. Al guardar, el plugin verifica la conexión.
-
-Listo: el método «Pago con CoDi» ya aparece en tu checkout. Si algo falta, el sistema no inventa nada: sin llave de Pey responde `503` y un pedido solo pasa a pagado cuando el backend confirma el cobro con Pey.
+Cada una de estas reglas está cubierta por las pruebas automatizadas.
 
 ## Pruebas
 
-Con Docker, desde la raíz del repositorio. Las pruebas no llaman a Pey ni a AWS; sin `AWS_ENDPOINT_URL` las de integración se omiten.
+**60 pruebas automatizadas**, todas en verde el 15 dic 2026. Cubren el backend y el contrato del plugin sin mover dinero.
 
-```bash
-docker compose -f local/docker-compose.yml up -d --build
-docker run --rm --network codi-woo-local_default -v "$PWD:/src:ro" -w /src -e AWS_ENDPOINT_URL=http://dynamodb:8000 -e AWS_DEFAULT_REGION=us-east-1 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local codi-woo-local-wordpress-api python -m unittest discover -s tests -p "test_*.py"
-```
+| Archivo | Pruebas | Qué comprueba |
+| --- | --- | --- |
+| [`test_wp_engine.py`](./tests/test_wp_engine.py) | 19 | Llaves, aislamiento entre comercios, cobros que no se repiten |
+| [`test_wp_push.py`](./tests/test_wp_push.py) | 20 | CoDi Push de punta a punta y monto exacto |
+| [`test_wp_push_plugin.py`](./tests/test_wp_push_plugin.py) | 7 | El plugin con Push, conciliación manual y monto exacto |
+| [`test_wp_plugin_2026.py`](./tests/test_wp_plugin_2026.py) | 6 | Contrato del plugin con WooCommerce 2026 |
+| [`test_wp_reconcile.py`](./tests/test_wp_reconcile.py) | 5 | Conciliación con Pey |
+| [`test_wp_webhook.py`](./tests/test_wp_webhook.py) | 3 | Firma y procesamiento del webhook |
 
-El backend local responde en `http://127.0.0.1:4102`: `/whoami` sin llave da `401` y, sin llave de Pey, `POST /charges` da `503`.
-
-## Evidencia de AWS
-
-Salida real de `aws cloudformation describe-stacks --stack-name codi-gateway-woo`, tomada el 6 dic 2026, sin ID de cuenta, ARN ni URLs.
-
-- Estado: **UPDATE_COMPLETE**, región us-east-1
-- Creado: 2026-12-03T23:23:13 UTC · Última actualización: 2026-12-05T06:37:06 UTC
-
-| Recurso de AWS | Cantidad |
-| --- | --- |
-| `ApiGateway::Account` | 1 |
-| `ApiGateway::Deployment` | 1 |
-| `ApiGateway::Method` | 4 |
-| `ApiGateway::Resource` | 5 |
-| `ApiGateway::RestApi` | 1 |
-| `ApiGateway::Stage` | 1 |
-| `CloudWatch::Alarm` | 4 |
-| `DynamoDB::Table` | 1 |
-| `IAM::Policy` | 4 |
-| `IAM::Role` | 5 |
-| `Lambda::Function` | 4 |
-| `Lambda::Permission` | 8 |
-| `Logs::LogGroup` | 4 |
-| `SNS::Topic` | 1 |
-| `SecretsManager::Secret` | 2 |
-
-Funciones Lambda:
-
-- `codi-gateway-woo-CreateChargeFn` · UPDATE_COMPLETE
-- `codi-gateway-woo-GetStatusFn` · UPDATE_COMPLETE
-- `codi-gateway-woo-WebhookPeyFn` · UPDATE_COMPLETE
-- `codi-gateway-woo-WhoamiFn` · UPDATE_COMPLETE
-
-## Pago por CoDi Push
-
-Cobro real de $0.01 MXN pedido con `method: "push"` al backend desplegado (`codi-gateway-woo`), el 15 dic 2026. La solicitud se autorizó en la app del banco.
-
-| Qué | Resultado |
-| --- | --- |
-| Cobro | `22ecd568-acbc-460c-ba15-cd30dcf61da7` |
-| Transacción de Pey | `01M9XV65VCK0EX392JPA0J3BAN` |
-| Creado / pagado (UTC) | 21:54:24 / 21:59:43 |
-| Quién lo marcó pagado | El aviso firmado `codi.pn.payment_received` (la fila ya estaba en `paid` en DynamoDB antes de consultar el API) |
-
-La prueba fue directa al backend, sin pasar por una tienda WooCommerce.
-
-### La demo y su tienda de prueba
-
-La página (`demo-prod/web`, una Lambda de contenedor detrás de un API Gateway HTTP, stack `CodiWpDemoStack`) ofrece Pago CoDi QR y Pago CoDi Push y habla con una tienda WooCommerce de prueba alojada en AWS (EC2 y CloudFront, pila `codi-gateway-woo-store` en `demo-prod/aws/`) mediante una API firmada que solo existe en la demo (`demo-prod/mu-plugins/`) y no es parte del entregable.
+Se corren desde la raíz con `python -m unittest discover -s tests -p "test_*.py"`. Sin una base de datos de prueba, las de integración se omiten y las demás corren igual.
 
 ## Qué contiene el repositorio
 
-Todo está en carpetas; aparte de este README y de [AGENTS.md](./AGENTS.md) no hace falta leer nada más para entender el proyecto.
-
 ```
 .
-├── README.md · AGENTS.md
-├── docs/img/    capturas
-├── plugin/      codi-gateway-woo (GPL-2.0-or-later) y build_zip.py
-├── infra/       CDK (CodiWpStack)
-├── lambdas/     shared/ (código común) · whoami · create_charge · get_status · webhook_pey
-├── ops/         keys.py (llaves de comercio) · iam/ (políticas) · deploy-live (actualiza el stack vivo)
-├── local/       backend y WordPress en Docker, con DynamoDB Local y .env.example
-├── demo-prod/   demo pública (Next.js en Lambda, stack `CodiWpDemoStack`) y su tienda de prueba
-└── tests/       60 pruebas unitarias, de integración y del contrato del plugin
+├── plugin/      el plugin de WordPress (GPL-2.0-or-later) y build_zip.py
+├── infra/       AWS CDK: CodiWpStack (backend) y CodiWpDemoStack (demo)
+├── lambdas/     whoami · create_charge · get_status · webhook_pey · shared/ (Pey, conciliación)
+├── tests/       60 pruebas
+├── demo-prod/   la demo pública y su tienda de prueba, también en AWS CDK
+├── ops/         llaves de comercio y políticas de IAM
+└── docs/img/    capturas
 ```
 
 ## Uso de IA
